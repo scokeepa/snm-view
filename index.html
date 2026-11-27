@@ -504,7 +504,7 @@ function scrMoney() {
       <td class="n">${won(a.settled)}</td>
       <td class="n">${won(a.fee)}</td>
       <td class="n">${a.costUnknown ? '<span class="badge t-warn">미확인 ' + a.costUnknown + '</span>' : won(a.cost)}</td>
-      <td class="n"><b>${won(a.net)}</b>${a.costUnknown ? '<div class="muted" style="font-size:10.5px">원가미확인 ' + a.costUnknown + '건 제외</div>' : ''}</td>
+      <td class="n">${a.costKnown ? won(a.net) : '—'}${a.costUnknown ? '<div class="muted" style="font-size:10.5px">원가미확인 ' + a.costUnknown + '건 제외</div>' : ''}</td>
       <td class="n">${a.costUnknown ? '—' : pct((a.marginRate || 0) * 100)}</td>
       <td class="n">${a.taxUnknown === a.orders ? '—' : won(a.tax)}</td>
       <td class="n">${a.taxUnknown === a.orders ? '—' : won(a.vat)}</td></tr>`;
@@ -542,9 +542,10 @@ function scrMoney() {
         }${rt.orders ? `<tr style="background:#fafafa"><td><b>전체</b></td><td class="n">${rt.orders}</td>
         <td class="n"><b>${won(rt.sales)}</b></td><td class="n"><b>${won(rt.settled)}</b></td><td class="n">${won(rt.fee)}</td>
         <td class="n">${rt.costUnknown ? '<span class="badge t-warn">미확인 ' + rt.costUnknown + '</span>' : won(rt.cost)}</td>
-        <td class="n"><b>${won(rt.net)}</b></td>
+        <td class="n">${rt.costKnown ? won(rt.net) : '—'}</td>
         <td class="n">${rt.costUnknown ? '—' : pct((rt.marginRate || 0) * 100)}</td>
-        <td class="n">${won(rt.tax)}</td><td class="n">${won(rt.vat)}</td></tr>` : ''}</tbody></table>
+        <td class="n">${rt.taxUnknown === rt.orders ? '—' : won(rt.tax)}</td>
+        <td class="n">${rt.taxUnknown === rt.orders ? '—' : won(rt.vat)}</td></tr>` : ''}</tbody></table>
     <div class="muted" style="margin-top:8px">실 매출 = 고객 결제액(총결제액). 정산액 = 플랫폼 정산액. 실 순이익 = 정산 − 매입원가.
       ${rt.costUnknown ? `<b> 매입원가 미확인 ${rt.costUnknown}건은 0원으로 더하지 않았습니다</b>(0원으로 더하면 이익이 부풀려집니다) — 주문 탭의 매입비용 칸을 채우면 바로 반영됩니다.` : ''}
       ${r.cancelled && r.cancelled.orders ? ` 취소·환불 ${r.cancelled.orders}건은 합계에서 제외했습니다.` : ''}</div>
