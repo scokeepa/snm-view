@@ -115,11 +115,18 @@
       #nav .item{flex:1;flex-direction:column;gap:2px;padding:7px 2px;font-size:10.5px;text-align:center;
         justify-content:center}
       #nav .item .n{position:absolute;transform:translate(14px,-10px)}
+      /* 긴 라벨(`매출·정산`)은 한 줄에 들어가게만 살짝 줄인다 — 폰 폭(360~412px)에서
+         가운뎃점에서 줄이 바뀌면 지저분하고, 하단 바 높이도 들쭉날쭉해진다. */
+      #nav .item[data-tab="money"]{font-size:9.5px;letter-spacing:-.3px;white-space:nowrap;
+        padding-left:0;padding-right:0}
       main{padding:10px 10px 72px}
       .plist{grid-template-columns:1fr}
       .grid2,.grid3{grid-template-columns:1fr}
       .money3{grid-template-columns:1fr}
       #top .stamp{display:none}
+    }
+    @media (max-width:350px){
+      #nav .item[data-tab="money"]{font-size:8.5px;letter-spacing:-.4px}
     }
   </style>
 </head>
