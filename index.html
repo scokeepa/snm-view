@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <base target="_blank">
+  <meta charset="utf-8">
+  <style>
+    :root{
+      --bg:#f6f7f9; --card:#ffffff; --ink:#111827; --sub:#6b7280; --line:#e5e7eb;
+      --brand:#1d4ed8; --dark:#0f172a;
+      --ok:#166534; --okbg:#dcfce7; --warn:#9a3412; --warnbg:#ffedd5;
+      --urgent:#7f1d1d; --urgentbg:#fee2e2; --watch:#1e3a8a; --watchbg:#dbeafe;
+      --muted:#6b7280; --mutedbg:#f3f4f6;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+      font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",Roboto,sans-serif;
+      -webkit-text-size-adjust:100%;}
+    body{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+    /* ── 상단 바 ── */
+    #top{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--dark);color:#fff;flex:0 0 auto}
+    #top .brand{font-weight:700;font-size:15px;white-space:nowrap}
+    #top .stamp{font-size:11px;opacity:.65;white-space:nowrap}
+    #top .grow{flex:1}
+    #top button{background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:8px;
+      padding:7px 10px;font-size:12px;cursor:pointer}
+    #top button:hover{background:rgba(255,255,255,.22)}
+    /* ── 좌측 내비(데스크톱) ── */
+    #shell{display:flex;flex:1;min-height:0}
+    #nav{width:150px;flex:0 0 150px;background:#fff;border-right:1px solid var(--line);padding:8px}
+    #nav .item{display:flex;align-items:center;gap:8px;padding:10px;border-radius:10px;cursor:pointer;
+      font-size:13px;color:#374151;margin-bottom:2px}
+    #nav .item:hover{background:#f3f4f6}
+    #nav .item.on{background:#eef2ff;color:var(--brand);font-weight:700}
+    #nav .item .n{margin-left:auto;font-size:11px;background:#fee2e2;color:#991b1b;
+      border-radius:999px;padding:1px 6px}
+    main{flex:1;min-width:0;overflow-y:auto;padding:14px 16px 40px}
+    /* ── 공통 ── */
+    h2{font-size:15px;margin:0 0 10px}
+    .muted{color:var(--sub);font-size:12px}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+    .btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;
+      font-size:13px;cursor:pointer;color:var(--ink);text-decoration:none;display:inline-flex;
+      align-items:center;gap:6px}
+    .btn:hover{border-color:#c7d2fe;background:#f8faff}
+    .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700}
+    .btn.primary:hover{background:#1e40af}
+    .btn.ghost{background:transparent}
+    .badge{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px}
+    .t-ok{background:var(--okbg);color:var(--ok)} .t-stop{background:var(--urgentbg);color:var(--urgent)}
+    .t-wait{background:#e0e7ff;color:#3730a3} .t-bad{background:#fecaca;color:#7f1d1d}
+    .t-muted{background:var(--mutedbg);color:var(--muted)} .t-urgent{background:var(--urgent);color:#fff}
+    .t-warn{background:#fed7aa;color:#7c2d12} .t-watch{background:var(--watchbg);color:var(--watch)}
+    /* ── KPI ── */
+    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+    .kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px}
+    .kpi .k{font-size:11px;color:var(--sub)}
+    .kpi .v{font-size:22px;font-weight:800;margin-top:2px;letter-spacing:-.5px}
+    .kpi.alert .v{color:var(--urgent)} .kpi.warnc .v{color:#b45309}
+    /* ── 상품 카드 목록 ── */
+    .plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}
+    .pcard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;cursor:pointer;
+      transition:box-shadow .12s,border-color .12s}
+    .pcard:hover{border-color:#c7d2fe;box-shadow:0 2px 10px rgba(29,78,216,.08)}
+    .pcard .nm{font-size:13.5px;font-weight:700;line-height:1.35;margin:4px 0 6px;
+      display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .pcard .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:11px;color:var(--sub)}
+    .pcard .nums{display:flex;justify-content:space-between;align-items:flex-end;margin-top:8px}
+    .pcard .price{font-size:15px;font-weight:800}
+    .pcard .rate{font-size:12px;font-weight:700}
+    .bar{height:6px;border-radius:999px;background:#eef0f4;position:relative;margin-top:8px;overflow:hidden}
+    .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:#22c55e}
+    .bar b{position:absolute;top:-2px;bottom:-2px;width:2px;background:#ef4444;left:40%}
+    /* ── 필터 ── */
+    .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+    .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;
+      font-size:12px;cursor:pointer;color:#374151}
+    .chip.on{background:var(--dark);color:#fff;border-color:var(--dark)}
+    input[type=text],input[type=number],input[type=date],select,textarea{
+      width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:13px;
+      background:#fff;color:var(--ink);font-family:inherit}
+    input:focus,select:focus,textarea:focus{outline:2px solid #c7d2fe;border-color:#a5b4fc}
+    label.f{display:block;font-size:11px;color:var(--sub);margin:0 0 4px 2px}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+    /* ── 표 ── */
+    table{width:100%;border-collapse:collapse;font-size:12.5px}
+    th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+    th{font-size:11px;color:var(--sub);font-weight:600;background:#fafafa}
+    td.n{text-align:right;font-variant-numeric:tabular-nums}
+    /* ── 상세 ── */
+    .hero{background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;border-radius:16px;padding:16px}
+    .hero .t{font-size:16px;font-weight:800;line-height:1.4}
+    .hero .s{opacity:.7;font-size:12px;margin-top:6px}
+    .money3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+    .money3 div{background:rgba(255,255,255,.1);border-radius:10px;padding:9px}
+    .money3 .k{font-size:10.5px;opacity:.75} .money3 .v{font-size:14px;font-weight:800}
+    .kv{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed var(--line);font-size:13px}
+    .kv:last-child{border:0}
+    .linklist{display:flex;flex-direction:column;gap:6px}
+    .timeline{position:relative;padding-left:16px}
+    .timeline:before{content:"";position:absolute;left:4px;top:4px;bottom:4px;width:2px;background:#e5e7eb}
+    .tl{position:relative;padding:0 0 12px 0;font-size:12.5px}
+    .tl:before{content:"";position:absolute;left:-15px;top:5px;width:8px;height:8px;border-radius:50%;
+      background:#93c5fd;border:2px solid #fff}
+    .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;background:var(--dark);
+      color:#fff;padding:10px 16px;border-radius:999px;font-size:13px;opacity:0;transition:opacity .2s;
+      pointer-events:none;z-index:99;max-width:90vw}
+    .toast.on{opacity:1}
+    .empty{padding:36px 12px;text-align:center;color:var(--sub);font-size:13px}
+    /* ── 모바일 ── */
+    @media (max-width:720px){
+      #nav{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;flex:none;
+        display:flex;border-right:0;border-top:1px solid var(--line);padding:4px 2px;z-index:10}
+      #nav .item{flex:1;flex-direction:column;gap:2px;padding:7px 2px;font-size:10.5px;text-align:center;
+        justify-content:center}
+      #nav .item .n{position:absolute;transform:translate(14px,-10px)}
+      main{padding:10px 10px 72px}
+      .plist{grid-template-columns:1fr}
+      .grid2,.grid3{grid-template-columns:1fr}
+      .money3{grid-template-columns:1fr}
+      #top .stamp{display:none}
+    }
+  </style>
+</head>
+<body>
+
+<div id="top">
+  <span class="brand">🏷️ SNM 대표님 뷰</span>
+  <span class="stamp" id="stamp">—</span>
+  <span class="grow"></span>
+  <button onclick="refresh()">↻ 새로고침</button>
+  <button onclick="openSheet()">시트 열기</button>
+</div>
+
+<div id="shell">
+  <nav id="nav">
+    <div class="item on" data-tab="home">🏠 홈</div>
+    <div class="item" data-tab="board">📦 상품</div>
+    <div class="item" data-tab="alerts">🚨 경보<span class="n" id="nav-alerts" style="display:none"></span></div>
+    <div class="item" data-tab="money">💰 돈</div>
+    <div class="item" data-tab="new">➕ 등록</div>
+    <div class="item" data-tab="settings">⚙️ 설정</div>
+  </nav>
+  <main id="main"><div class="empty">불러오는 중…</div></main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ───────────────────────────────────────────────────────────────
+   상태
+   ─────────────────────────────────────────────────────────────── */
+const S = {
+  tab: 'home' || 'home',
+  compact: false,
+  key: bootKey_(),
+  home: null, board: null, cards: [], sel: null, alerts: null, money: null, settings: null,
+  filter: { entity: '', market: '', status: '', alert: '', text: '', under40: false },
+  who: null
+};
+
+// 시트를 고치는 함수는 서버에서 접근 키를 한 번 더 검사한다(Code.gs requireKey_).
+const WRITE_FNS = ['apiCreateProduct', 'apiSetStatus'];
+
+// 정적 화면(깃허브 등 다른 호스트) 빌드에서만 채워진다. 비어 있으면 GAS HtmlService 안에서 도는 화면이다.
+const STATIC_API = 'https://script.google.com/macros/s/AKfycbyO9e8PIFryQBmRv0OnaEE8WIjKAYtiC5q3X6JA-1J92tbVsgYZd1mdByb97t7_H_3x/exec';
+const STATIC_SHEET = 'https://docs.google.com/spreadsheets/d/1uFgaezgno7lhb-JLxl-RW0cBihVhPFzR1p7vLpNjwSo/edit';
+
+/**
+ * 접근 키 — GAS 가 그려 준 화면에서는 서버가 넣어 준 값을, 정적 화면에서는 주소(?k=)나
+ * 브라우저 저장값(localStorage)을 쓴다. 한 번 열면 홈 화면 바로가기로 다시 열어도 키가 남는다.
+ */
+function bootKey_() {
+  const injected = '';
+  if (injected) return injected;
+  try {
+    const q = new URLSearchParams(location.search).get('k');
+    if (q && q.trim()) { localStorage.setItem('snm_key', q.trim()); return q.trim(); }
+    return (localStorage.getItem('snm_key') || '').trim();
+  } catch (e) { return ''; }
+}
+
+/* ───────────────────────────────────────────────────────────────
+   서버 호출 — GAS HtmlService 안이면 google.script.run, 정적 화면이면 JSON API
+   ─────────────────────────────────────────────────────────────── */
+function call(fn) {
+  const args = Array.prototype.slice.call(arguments, 1);
+  if (WRITE_FNS.indexOf(fn) >= 0) args.push(S.key);
+  if (typeof google !== 'undefined' && google.script && google.script.run) {
+    return new Promise((res, rej) => {
+      google.script.run
+        .withSuccessHandler(res)
+        .withFailureHandler(e => rej(new Error(e && e.message ? e.message : String(e))))
+        [fn].apply(null, args);
+    });
+  }
+  const url = STATIC_API + '?api=' + encodeURIComponent(fn)
+    + '&k=' + encodeURIComponent(S.key)
+    + '&a=' + encodeURIComponent(JSON.stringify(args));
+  return fetch(url, { cache: 'no-store' })
+    .then(r => r.text())
+    .then(t => {
+      let d;
+      try { d = JSON.parse(t); } catch (e) { throw new Error('서버 응답을 읽지 못했습니다. 잠시 뒤 다시 열어 주세요.'); }
+      if (d && d.ok === false && d.error) throw new Error(d.error);
+      return d;
+    });
+}
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2600);
+}
+const esc = s => String(s === null || s === undefined ? '' : s)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const won = n => (n || n === 0) ? Number(n).toLocaleString('ko-KR') + '원' : '—';
+const pct = p => (p === null || p === undefined) ? '—' : Number(p).toFixed(1) + '%';
+
+/* ───────────────────────────────────────────────────────────────
+   내비게이션
+   ─────────────────────────────────────────────────────────────── */
+document.getElementById('nav').addEventListener('click', e => {
+  const item = e.target.closest('.item');
+  if (item) go(item.dataset.tab);
+});
+function go(tab) {
+  S.tab = tab;
+  document.querySelectorAll('#nav .item').forEach(el =>
+    el.classList.toggle('on', el.dataset.tab === tab));
+  render();
+}
+function openSheet() {
+  // 서버가 넘긴 현재 스프레드시트 URL — 사본 시트에서 시험할 때 사본이 열린다(하드코딩 금지)
+  const url = STATIC_SHEET;
+  if (url && url !== 'undefined') window.open(url, '_blank');
+}
+
+/* ───────────────────────────────────────────────────────────────
+   화면 렌더
+   ─────────────────────────────────────────────────────────────── */
+async function render() {
+  const main = document.getElementById('main');
+  try {
+    if (S.tab === 'home') main.innerHTML = scrHome();
+    else if (S.tab === 'board') main.innerHTML = scrBoard();
+    else if (S.tab === 'card') main.innerHTML = scrCard();
+    else if (S.tab === 'alerts') main.innerHTML = scrAlerts();
+    else if (S.tab === 'money') main.innerHTML = scrMoney();
+    else if (S.tab === 'new') main.innerHTML = scrNew();
+    else if (S.tab === 'settings') main.innerHTML = scrSettings();
+  } catch (err) {
+    main.innerHTML = '<div class="empty">화면 오류: ' + esc(err.message) + '</div>';
+  }
+}
+
+/* ── 1. 홈 ─────────────────────────────────────────────────── */
+function scrHome() {
+  const h = S.home;
+  if (!h) return '<div class="empty">불러오는 중…</div>';
+  const k = h.kpi;
+  const badge = n => n ? '<span class="badge t-urgent">' + n + '</span>' : '';
+  return `
+  <h2>오늘의 상태 <span class="muted">${esc(h.stamp)} 기준</span></h2>
+  <div class="kpis">
+    <div class="kpi"><div class="k">등록 행</div><div class="v">${k.total}</div></div>
+    <div class="kpi"><div class="k">판매중</div><div class="v">${k.live}</div></div>
+    <div class="kpi alert"><div class="k">🔴 긴급</div><div class="v">${k.urgent}</div></div>
+    <div class="kpi warnc"><div class="k">🟠 경고</div><div class="v">${k.warn}</div></div>
+    <div class="kpi"><div class="k">🟡 주의</div><div class="v">${k.watch}</div></div>
+    <div class="kpi"><div class="k">📦 품절</div><div class="v">${k.outOfStock}</div></div>
+  </div>
+
+  <h2 style="margin-top:18px">사업자</h2>
+  <div class="row">
+    ${h.byEntity.map(e => `
+      <div class="card" style="flex:1;min-width:260px">
+        <div class="muted">${esc(e.entity)}</div>
+        <div style="font-size:20px;font-weight:800;margin:4px 0">${esc(e.label)}</div>
+        <div class="kv"><span>등록 / 판매중</span><b>${e.rows} / ${e.live}</b></div>
+        <div class="kv"><span>금액가중 마진율</span><b>${pct(e.marginRate)}</b>
+          ${e.marginRate < 40 ? '<span class="badge t-warn">40% 미달</span>' : '<span class="badge t-ok">기준 충족</span>'}</div>
+        <div class="kv"><span>40% 미달 판매중</span><b>${e.netUnder40}건</b></div>
+        <div class="kv"><span>세무소명 매출 합</span><b>${won(e.tax)}</b></div>
+        <div class="kv"><span>예상 부가세 합</span><b>${won(e.vat)}</b></div>
+        <button class="btn" style="margin-top:8px" onclick="setEntity('${esc(e.entity)}')">이 사업자 상품 보기 →</button>
+      </div>`).join('')}
+  </div>
+
+  <h2 style="margin-top:18px">지금 손봐야 할 것 <span class="muted">긴급 → 경고 순</span></h2>
+  ${(h.alerts || []).length ? `<div class="plist">${h.alerts.map(miniAlert).join('')}</div>`
+    : '<div class="card muted">긴급·경고가 없습니다.</div>'}
+  `;
+}
+
+function miniAlert(a) {
+  return `
+  <div class="pcard" onclick="openCard(${a._row})">
+    <div class="meta"><span class="badge t-${tone(a['경보단계'])}">${esc(a['경보단계'])}</span>
+      <span>${esc(a['마켓'])}</span><span>${esc(a['사업자'])}</span></div>
+    <div class="nm">${esc(a['상품명'])}</div>
+    <div class="muted">${esc(a['경보사유'])}</div>
+    <div class="nums"><span class="price">${won(a['판매가'])}</span>
+      <span class="rate">${esc(a['마진율'] || '—')}</span></div>
+  </div>`;
+}
+
+/* ── 2. 상품 보드 ───────────────────────────────────────────── */
+function scrBoard() {
+  const b = S.board;
+  if (!b) return '<div class="empty">불러오는 중…</div>';
+  const f = S.filter;
+  const chip = (k, v, label) => `<span class="chip ${f[k] === v ? 'on' : ''}"
+      onclick="setFilter('${k}','${v}')">${label}</span>`;
+  return `
+  <div class="filters">
+    <input type="text" id="q" placeholder="상품명 · 상품번호 · 그룹ID · 소싱처 검색"
+      value="${esc(f.text)}" style="max-width:280px"
+      oninput="onSearch(this.value)">
+    ${chip('entity', '', '전체')}${chip('entity', '에스엔엠글로벌', '루메픽')}${chip('entity', '후쿠오카후야', '후야')}
+    <span style="width:8px"></span>
+    ${chip('alert', '', '경보 전체')}${chip('alert', '긴급', '🔴 긴급')}${chip('alert', '경고', '🟠 경고')}${chip('alert', '주의', '🟡 주의')}
+    <span style="width:8px"></span>
+    <span class="chip ${f.under40 ? 'on' : ''}" onclick="toggleUnder40()">40% 미달만</span>
+    <span class="muted" style="margin-left:auto">${b.total}건</span>
+  </div>
+  ${b.rows.length ? `<div class="plist">${b.rows.map(pcard).join('')}</div>`
+    : '<div class="empty">조건에 맞는 상품이 없습니다.</div>'}
+  `;
+}
+
+function pcard(r) {
+  return `
+  <div class="pcard" onclick="openCard(${r.row})">
+    <div class="meta">
+      <span class="badge t-${r.statusTone}">${esc(r.status)}</span>
+      <span class="badge t-${r.alertTone}">${esc(r.alert || '경보없음')}</span>
+      <span>${esc(r.market)}</span><span>·</span><span>${esc(r.entityLabel)}</span>
+    </div>
+    <div class="nm">${esc(r.name)}</div>
+    <div class="muted">${esc(r.pid)} ${r.groupId ? '· ' + esc(r.groupId) : ''} ${r.options ? '· 옵션 ' + r.options : ''}</div>
+    <div class="nums">
+      <span class="price">${esc(r.saleText)}</span>
+      <span class="rate" style="color:${rateColor(r.ratePct)}">${esc(r.rateText)}</span>
+    </div>
+    <div class="bar"><i style="width:${Math.max(0, Math.min(100, (r.ratePct || 0) * 100))}%;background:${rateColor(r.ratePct)}"></i><b></b></div>
+    ${r.reason ? `<div class="muted" style="margin-top:6px">${esc(r.reason)}</div>` : ''}
+  </div>`;
+}
+function rateColor(p) {
+  if (p === null || p === undefined) return '#9ca3af';
+  if (p < 20) return '#dc2626';
+  if (p < 40) return '#f59e0b';
+  return '#16a34a';
+}
+
+/* ── 3. 상품 카드(상세) ─────────────────────────────────────── */
+function scrCard() {
+  const c = S.sel;
+  if (!c) return '<div class="empty">상품을 먼저 고르세요.<br><br><button class="btn" onclick="go(\'board\')">상품 목록으로</button></div>';
+  const m = c.margin || {};
+  return `
+  <button class="btn ghost" onclick="go('board')" style="margin-bottom:10px">← 목록</button>
+  <div class="hero">
+    <div class="meta" style="display:flex;gap:6px;flex-wrap:wrap">
+      <span class="badge t-${tone(c['경보단계'])}">${esc(c['경보단계'] || '경보없음')}</span>
+      <span class="badge" style="background:rgba(255,255,255,.15);color:#fff">${esc(c['판매상태'])}</span>
+      <span class="badge" style="background:rgba(255,255,255,.15);color:#fff">${esc(c['마켓'])}</span>
+    </div>
+    <div class="t" style="margin-top:8px">${esc(c['상품명'])}</div>
+    <div class="s">${esc(c['사업자'])} · ${esc(c['상품번호'])} ${c['그룹ID'] ? '· 그룹 ' + esc(c['그룹ID']) : ''}
+      ${c['등록일'] ? '· 등록 ' + esc(c['등록일']) : ''}</div>
+    <div class="money3">
+      <div><div class="k">판매가</div><div class="v">${won(m.sale)}</div></div>
+      <div><div class="k">총원가</div><div class="v">${won(m.cost)}</div></div>
+      <div><div class="k">마켓수수료</div><div class="v">${won(m.fee)}</div></div>
+      <div><div class="k">건당 순마진</div><div class="v">${won(m.net)}</div></div>
+      <div><div class="k">마진율</div><div class="v">${esc(c['마진율'] || '—')}</div></div>
+      <div><div class="k">보수적 실전</div><div class="v">${esc(c['보수적 실전마진율(%)'] || '—')}</div></div>
+    </div>
+  </div>
+
+  <div class="row" style="margin-top:12px">
+    <div class="card" style="flex:1;min-width:280px">
+      <h2>🔗 링크 — 한 번에 열기</h2>
+      <div class="linklist">
+        ${(c['판매 링크'] || []).map(u => linkBtn('판매', u)).join('') || '<span class="muted">판매 URL 없음</span>'}
+        ${(c['소싱 링크'] || []).map(u => linkBtn('소싱', u)).join('')}
+        ${(c.optionUrls || []).filter(o => o.url).map(o => linkBtn(o.label, o.url)).join('')}
+      </div>
+      <div class="muted" style="margin-top:8px">소싱 링크 원문: ${esc(c['소싱 URL'] || '—')}</div>
+    </div>
+    <div class="card" style="flex:1;min-width:280px">
+      <h2>🧾 마진 · 세무</h2>
+      <div class="kv"><span>현지매입가</span><b>${esc(c['현지매입가'])} ${esc(c['통화'] || '')}</b></div>
+      <div class="kv"><span>원화매입가</span><b>${won(c['원화매입가'])}</b></div>
+      <div class="kv"><span>국제배송비</span><b>${won(c['예상국제배송비'])}</b></div>
+      <div class="kv"><span>총원가</span><b>${won(c['총원가'])}</b></div>
+      <div class="kv"><span>수수료율</span><b>${esc(c['마켓수수료율'])}</b></div>
+      <div class="kv"><span>세무소명 매출</span><b>${won(c['세무소명 매출(수수료)'])}</b></div>
+      <div class="kv"><span>예상 부가세</span><b>${won(c['예상부가세(간이 1.5%)'])}</b></div>
+      <div class="kv"><span>세후 순마진</span><b>${won(c['세후순마진'])} (${esc(c['세후마진율(%)'] || '—')})</b></div>
+    </div>
+  </div>
+
+  ${(c.options || []).length ? `
+  <div class="card" style="margin-top:12px">
+    <h2>🧩 옵션 트리 <span class="muted">${c.options.length}개 · 옵션당 소싱 URL 1개</span></h2>
+    <table><thead><tr><th>옵션명</th><th>상태</th><th>구성·수량</th><th>소싱가</th><th>링크</th></tr></thead>
+    <tbody>${c.options.map(o => `<tr>
+      <td>${esc(o['옵션명(마켓 원문 1:1)'])}</td>
+      <td>${esc(o['옵션 상태'])}</td>
+      <td>${esc(o['옵션 구성·수량'])}</td>
+      <td class="n">${esc(o['소싱가(현지)'])}</td>
+      <td>${o['옵션별 소싱 URL'] ? `<a class="btn" style="padding:4px 8px" href="${esc(String(o['옵션별 소싱 URL']))}" target="_blank">열기</a>` : '—'}</td>
+    </tr>`).join('')}</tbody></table>
+  </div>` : ''}
+
+  <div class="card" style="margin-top:12px">
+    <h2>🕒 변동 타임라인</h2>
+    <div id="tl" class="muted">불러오는 중…</div>
+  </div>
+
+  ${c['메모'] ? `<div class="card" style="margin-top:12px"><h2>📝 메모</h2>
+    <div style="font-size:12.5px;line-height:1.7;white-space:pre-wrap">${esc(c['메모'])}</div></div>` : ''}
+  `;
+}
+
+function linkBtn(label, url) {
+  return `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">
+    ${esc(label)} <span class="muted" style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(hostOf(url))}</span></a>`;
+}
+function hostOf(u) { try { return new URL(u).hostname.replace('www.', ''); } catch (e) { return u; } }
+function tone(level) {
+  return ({ '긴급': 'urgent', '경고': 'warn', '주의': 'watch', '정상': 'ok', '제외': 'muted' })[level] || 'muted';
+}
+
+/* ── 4. 경보함 ─────────────────────────────────────────────── */
+function scrAlerts() {
+  const a = S.alerts;
+  if (!a) return '<div class="empty">불러오는 중…</div>';
+  const c = a.counts;
+  return `
+  <h2>경보함 <span class="muted">판정은 시트 수식 · 여기서는 읽기만</span></h2>
+  <div class="kpis">
+    <div class="kpi alert"><div class="k">🔴 긴급</div><div class="v">${c['긴급'] || 0}</div></div>
+    <div class="kpi warnc"><div class="k">🟠 경고</div><div class="v">${c['경고'] || 0}</div></div>
+    <div class="kpi"><div class="k">🟡 주의</div><div class="v">${c['주의'] || 0}</div></div>
+    <div class="kpi"><div class="k">🟢 정상</div><div class="v">${c['정상'] || 0}</div></div>
+    <div class="kpi"><div class="k">⚪ 제외</div><div class="v">${c['제외'] || 0}</div></div>
+    <div class="kpi"><div class="k">📦 품절</div><div class="v">${a.stock['품절'] || 0}</div></div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <table><thead><tr><th>단계</th><th>상품</th><th>마켓</th><th>사유</th><th>판매가</th><th>마진율</th></tr></thead>
+    <tbody>${(a.items || []).map(i => `<tr style="cursor:pointer" onclick="openCard(${i._row})">
+      <td><span class="badge t-${tone(i['경보단계'])}">${esc(i['경보단계'])}</span></td>
+      <td>${esc(i['상품명'])}</td>
+      <td>${esc(i['마켓'])}</td>
+      <td>${esc(i['경보사유'])}</td>
+      <td class="n">${won(i['판매가'])}</td>
+      <td class="n">${esc(i['마진율'] || '—')}</td>
+    </tr>`).join('') || '<tr><td colspan="6" class="muted">경보 없음</td></tr>'}</tbody></table>
+  </div>`;
+}
+
+/* ── 5. 돈(마진·세무) ───────────────────────────────────────── */
+function scrMoney() {
+  const m = S.money;
+  if (!m) return '<div class="empty">불러오는 중…</div>';
+  const ents = Object.keys(m.byEntity);
+  const rows = ents.map(e => {
+    const a = m.byEntity[e];
+    return `<tr><td><b>${esc(e)}</b></td><td class="n">${a.rows}</td>
+      <td class="n">${won(a.sale)}</td><td class="n">${won(a.cost)}</td>
+      <td class="n">${won(a.fee)}</td><td class="n">${won(a.net)}</td>
+      <td class="n"><b>${pct((a.marginRate || 0) * 100)}</b></td>
+      <td class="n">${won(a.tax)}</td><td class="n">${won(a.vat)}</td></tr>`;
+  }).join('');
+  const buckets = m.buckets;
+  const totalBuckets = Object.keys(buckets).reduce((s, k) => s + buckets[k], 0) || 1;
+  const colors = { '미달(<20%)': '#dc2626', '20~40%': '#f59e0b', '40~60%': '#16a34a', '60%+': '#065f46', '계산불가': '#d1d5db' };
+  return `
+  <h2>마진 · 세무 <span class="muted">신고 단위는 사업자별 — 합계는 참고값</span></h2>
+  <div class="card">
+    <table><thead><tr><th>사업자</th><th>행</th><th>판매가 합</th><th>원가 합</th><th>수수료 합</th>
+      <th>순마진 합</th><th>마진율</th><th>세무소명 합</th><th>예상 부가세</th></tr></thead>
+      <tbody>${rows}</tbody></table>
+    <div class="muted" style="margin-top:8px">마진율은 금액 가중(Σ순마진 ÷ Σ판매가)입니다. 단순 평균이 아닙니다.</div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h2>마진 분포</h2>
+    <div class="bar" style="height:14px">
+      ${Object.keys(buckets).map(k => `<i style="position:absolute;left:auto;width:${(buckets[k] / totalBuckets) * 100}%;background:${colors[k]};left:${Object.keys(buckets).slice(0, Object.keys(buckets).indexOf(k)).reduce((s, kk) => s + (buckets[kk] / totalBuckets) * 100, 0)}%"></i>`).join('')}
+    </div>
+    <div class="row" style="margin-top:10px">
+      ${Object.keys(buckets).map(k => `<span class="muted"><span class="badge" style="background:${colors[k]};color:#fff">${esc(k)}</span> ${buckets[k]}건</span>`).join('')}
+    </div>
+  </div>
+
+  <div class="row" style="margin-top:12px">
+    <div class="card" style="flex:1;min-width:280px">
+      <h2>⚠️ 마진 낮은 5건</h2>
+      ${(m.bottom || []).map(r => `<div class="kv" style="cursor:pointer" onclick="openCard(${r._row})">
+        <span>${esc(r.name)}</span><b style="color:${rateColor(r.rate * 100)}">${esc(r.rateText)}</b></div>`).join('') || '<span class="muted">—</span>'}
+    </div>
+    <div class="card" style="flex:1;min-width:280px">
+      <h2>🏆 마진 높은 5건</h2>
+      ${(m.top || []).map(r => `<div class="kv" style="cursor:pointer" onclick="openCard(${r._row})">
+        <span>${esc(r.name)}</span><b>${esc(r.rateText)}</b></div>`).join('') || '<span class="muted">—</span>'}
+    </div>
+  </div>`;
+}
+
+/* ── 6. 신규 등록 ──────────────────────────────────────────── */
+let newOptions = [{ name: '', composition: '', localCost: '', sourceUrl: '' }];
+function scrNew() {
+  const markets = (S.home && S.home.markets) || [];
+  return `
+  <h2>신규 상품 · 옵션 등록 <span class="muted">상품마스터 1행 + 옵션_소싱맵 N행</span></h2>
+  <div class="card">
+    <div class="grid3">
+      <div><label class="f">사업자</label>
+        <select id="f-entity" onchange="syncMarkets()">
+          <option value="에스엔엠글로벌">에스엔엠글로벌 (루메픽)</option>
+          <option value="후쿠오카후야">후쿠오카후야</option>
+        </select></div>
+      <div><label class="f">마켓</label><select id="f-market">${markets.map(m =>
+        `<option value="${esc(m.name)}">${esc(m.name)} · ${esc(m.fee)}</option>`).join('')}</select></div>
+      <div><label class="f">판매상태</label><select id="f-status">
+        <option value="작성중">작성중 (권장)</option><option value="승인대기">승인대기</option>
+        <option value="판매중">판매중</option></select></div>
+    </div>
+    <div style="margin-top:10px"><label class="f">상품명</label>
+      <input type="text" id="f-name" placeholder="예: 미즈노 웨이브 리볼트 3 J1GC2314"></div>
+    <div class="grid2" style="margin-top:10px">
+      <div><label class="f">판매 URL</label><input type="text" id="f-saleUrl" placeholder="https://…"></div>
+      <div><label class="f">소싱 URL (여러 개는 ; 로 구분)</label><input type="text" id="f-sourceUrl" placeholder="https://…"></div>
+    </div>
+    <div class="grid3" style="margin-top:10px">
+      <div><label class="f">소싱국가</label><input type="text" id="f-country" placeholder="JP"></div>
+      <div><label class="f">소싱처</label><input type="text" id="f-vendor" placeholder="SUPER DELIVERY"></div>
+      <div><label class="f">통화</label><input type="text" id="f-currency" value="JPY"></div>
+    </div>
+    <div class="grid3" style="margin-top:10px">
+      <div><label class="f">현지매입가</label><input type="number" id="f-localCost" placeholder="181585"></div>
+      <div><label class="f">예상 국제배송비(원)</label><input type="number" id="f-ship" placeholder="9000"></div>
+      <div><label class="f">판매가(원)</label><input type="number" id="f-salePrice" placeholder="259000"></div>
+    </div>
+    <div class="grid3" style="margin-top:10px">
+      <div><label class="f">카테고리</label><input type="text" id="f-category"></div>
+      <div><label class="f">마켓 상품·그룹 코드</label><input type="text" id="f-marketCode"></div>
+      <div><label class="f">그룹ID (비우면 자동)</label><input type="text" id="f-groupId"></div>
+    </div>
+    <div style="margin-top:10px"><label class="f">메모</label>
+      <textarea id="f-memo" rows="2" placeholder="근거·확인일·특이사항"></textarea></div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h2>옵션 <span class="muted">마켓 옵션과 1:1</span>
+      <button class="btn" style="float:right" onclick="addOption()">+ 옵션 추가</button></h2>
+    <div id="opts">${newOptions.map((o, i) => optRow(o, i)).join('')}</div>
+  </div>
+
+  <div class="card" style="margin-top:12px;display:flex;gap:10px;align-items:center">
+    <button class="btn primary" onclick="saveNew()">💾 저장 (시트에만)</button>
+    <span class="muted">저장은 시트에만 됩니다. 마켓 등록은 별도입니다.</span>
+  </div>
+  <div id="newresult" style="margin-top:12px"></div>`;
+}
+function optRow(o, i) {
+  return `<div class="grid3" style="margin-bottom:8px" data-i="${i}">
+    <div><label class="f">옵션명</label><input type="text" data-k="name" value="${esc(o.name)}" oninput="updOpt(${i},'name',this.value)"></div>
+    <div><label class="f">구성·수량</label><input type="text" data-k="composition" value="${esc(o.composition)}" oninput="updOpt(${i},'composition',this.value)"></div>
+    <div><label class="f">소싱 URL</label><input type="text" data-k="sourceUrl" value="${esc(o.sourceUrl)}" oninput="updOpt(${i},'sourceUrl',this.value)"></div>
+  </div>`;
+}
+function addOption() { newOptions.push({ name: '', composition: '', localCost: '', sourceUrl: '' }); render(); }
+function updOpt(i, k, v) { newOptions[i][k] = v; }
+function syncMarkets() { /* 마켓 목록은 전체를 그대로 두고, 저장 시 서버가 사업자·마켓 불일치를 거부한다 */ }
+
+async function saveNew() {
+  const v = id => (document.getElementById(id) || {}).value || '';
+  const payload = {
+    entity: v('f-entity'), market: v('f-market'), status: v('f-status'),
+    productName: v('f-name'), saleUrl: v('f-saleUrl'), sourceUrl: v('f-sourceUrl'),
+    country: v('f-country'), vendor: v('f-vendor'), currency: v('f-currency'),
+    localCost: v('f-localCost'), intlShipping: v('f-ship'), salePrice: v('f-salePrice'),
+    category: v('f-category'), marketCode: v('f-marketCode'), groupId: v('f-groupId'),
+    memo: v('f-memo'),
+    options: newOptions.filter(o => o.name || o.sourceUrl)
+  };
+  const box = document.getElementById('newresult');
+  box.innerHTML = '<div class="muted">저장 중… (잠금 대기 포함)</div>';
+  try {
+    const r = await call('apiCreateProduct', payload);
+    const c = r.computed || {};
+    box.innerHTML = `<div class="card" style="border-color:#86efac">
+      <h2>✅ 저장 완료 — ${r.row}행 · 그룹 ${esc(r.groupId)}</h2>
+      <div class="kv"><span>적용환율</span><b>${esc(c['적용환율'])}</b></div>
+      <div class="kv"><span>원화매입가</span><b>${won(c['원화매입가'])}</b></div>
+      <div class="kv"><span>총원가</span><b>${won(c['총원가'])}</b></div>
+      <div class="kv"><span>마켓수수료</span><b>${won(c['마켓수수료'])}</b></div>
+      <div class="kv"><span>건당 순마진</span><b>${won(c['건당순마진'])}</b></div>
+      <div class="kv"><span>마진율</span><b>${esc(c['마진율'])}</b></div>
+      <div class="kv"><span>세무소명 매출</span><b>${won(c['세무소명 매출(수수료)'])}</b></div>
+      <div class="kv"><span>옵션_소싱맵</span><b>${(r.optionRows || []).length}행</b></div>
+      <div class="muted" style="margin-top:8px">${esc(r.warning)}</div>
+      <button class="btn" style="margin-top:8px" onclick="openCard(${r.row})">카드 열기 →</button>
+    </div>`;
+    toast('저장했습니다');
+  } catch (e) {
+    box.innerHTML = `<div class="card" style="border-color:#fecaca"><b>저장 실패</b>
+      <div style="margin-top:6px;font-size:13px">${esc(e.message)}</div></div>`;
+  }
+}
+
+/* ── 7. 설정 ───────────────────────────────────────────────── */
+function scrSettings() {
+  const s = S.settings;
+  if (!s) return '<div class="empty">불러오는 중…</div>';
+  return `
+  <h2>설정 · 기준</h2>
+  <div class="card">
+    <h2>💱 기준 환율 <span class="muted">설정_비용기준표 A63</span></h2>
+    <table><thead><tr><th>통화</th><th>이름</th><th>원화</th></tr></thead><tbody>
+      ${s.fx.map(f => `<tr><td>${esc(f.code)}</td><td>${esc(f.name)}</td>
+        <td class="n">${Number(f.rate).toLocaleString('ko-KR')}</td></tr>`).join('')}
+    </tbody></table>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h2>🏬 마켓 · 수수료</h2>
+    <table><thead><tr><th>마켓</th><th>사업자</th><th>수수료율</th><th>연동</th></tr></thead><tbody>
+      ${s.markets.map(m => `<tr><td>${esc(m.name)}</td><td>${esc(m.entity)}</td>
+        <td class="n">${esc(m.fee)}</td><td>${esc(m.status)}</td></tr>`).join('')}
+    </tbody></table>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h2>📐 판정 기준 <span class="muted">설정_비용기준표 A99~ (마진밴드)</span></h2>
+    <table><tbody>${(s.thresholds || []).map(r => `<tr>${r.map((c, i) => `<td class="${i ? 'n' : ''}">${esc(c)}</td>`).join('')}</tr>`).join('') || '<tr><td class="muted">기준표를 읽지 못했습니다.</td></tr>'}</tbody></table>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h2>🧭 이 화면이 지키는 경계</h2>
+    <div class="muted" style="line-height:1.8">
+      · 판정(마진·경보)은 시트 수식이 합니다. 화면은 읽어서 보여 주기만 합니다.<br>
+      · 시트에서 판매상태를 바꿔도 마켓은 바뀌지 않습니다.<br>
+      · 저장은 신규 상품 1건 + 옵션 N건뿐입니다. 삭제·가격변경은 하지 않습니다.
+    </div>
+  </div>`;
+}
+
+/* ───────────────────────────────────────────────────────────────
+   이벤트 · 데이터 로딩
+   ─────────────────────────────────────────────────────────────── */
+let searchTimer = null;
+function onSearch(v) {
+  S.filter.text = v;
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(loadBoard, 220);
+}
+function setFilter(k, v) { S.filter[k] = v; loadBoard(); }
+function toggleUnder40() { S.filter.under40 = !S.filter.under40; loadBoard(); }
+function setEntity(e) { S.filter.entity = e; go('board'); loadBoard(); }
+
+async function loadBoard() {
+  S.board = await call('apiBoard', S.filter);
+  if (S.tab === 'board') render();
+}
+
+async function openCard(row) {
+  S.tab = 'card';
+  S.sel = null;
+  document.querySelectorAll('#nav .item').forEach(el => el.classList.remove('on'));
+  document.getElementById('main').innerHTML = '<div class="empty">카드 불러오는 중…</div>';
+  try {
+    const r = await call('apiProduct', row);
+    S.sel = r.card;
+    render();
+    loadTimeline(r.card);
+  } catch (e) {
+    document.getElementById('main').innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
+  }
+}
+
+async function loadTimeline(card) {
+  const el = document.getElementById('tl');
+  if (!el) return;
+  try {
+    const t = await call('apiTimeline', { groupId: card['그룹ID'], pid: card['상품번호'] });
+    if (!t.items.length) { el.innerHTML = '<span class="muted">기록 없음 — 변동_이력 탭을 만들면 여기 쌓입니다.</span>'; return; }
+    el.innerHTML = `<div class="timeline">${t.items.map(i => i.text
+      ? `<div class="tl"><b>${esc(i.item)}</b><div class="muted">${esc(i.text)}</div></div>`
+      : `<div class="tl"><b>${esc(i.item)}</b> ${esc(i.before)} → ${esc(i.after)}
+          ${i.delta ? `<span class="badge t-watch">${esc(i.delta)}</span>` : ''}
+          <div class="muted">${esc(i.at)} · ${esc(i.source)}</div></div>`).join('')}</div>
+      ${t.structured ? '' : '<div class="muted" style="margin-top:6px">※ 아직 구조화 이력이 아니라 자유 텍스트입니다.</div>'}`;
+  } catch (e) {
+    el.innerHTML = '<span class="muted">타임라인 없음</span>';
+  }
+}
+
+async function refresh() {
+  if (!S.key) { showKeyGate_(); return; }
+  try {
+    const [home, alerts, money, settings, who] = await Promise.all([
+      call('apiHome'), call('apiAlerts'), call('apiMoney'), call('apiSettings'), call('apiSession')
+    ]);
+    S.home = home; S.alerts = alerts; S.money = money; S.settings = settings; S.who = who;
+    document.getElementById('stamp').textContent = home.stamp;
+    const n = (home.kpi.urgent || 0) + (home.kpi.warn || 0);
+    const b = document.getElementById('nav-alerts');
+    if (n) { b.style.display = ''; b.textContent = n; } else { b.style.display = 'none'; }
+    if (!who.allowed) {
+      document.getElementById('main').innerHTML =
+        `<div class="card" style="border-color:#fecaca"><b>접근 권한이 없습니다</b>
+         <div class="muted" style="margin-top:6px">${esc(who.email || '(이메일 확인 불가)')}</div>
+         <div class="muted">허용 명단(스크립트 속성 ALLOWED_EMAILS)에 이 주소를 추가해야 열립니다.</div></div>`;
+      return;
+    }
+    await loadBoard();
+    render();
+  } catch (e) {
+    document.getElementById('main').innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
+  }
+}
+
+/* 시작 */
+function showKeyGate_() {
+  document.getElementById('main').innerHTML =
+    `<div class="card" style="max-width:420px;margin:40px auto"><b>접근 키가 필요합니다</b>
+     <div class="muted" style="margin:8px 0 10px">링크에 들어 있는 키가 없습니다. 받으신 키를 붙여 넣거나 키가 포함된 주소로 다시 열어 주세요.</div>
+     <input type="text" id="kgate" placeholder="접근 키 붙여넣기" autocomplete="off">
+     <div style="margin-top:10px"><button class="btn primary" id="kgo">열기</button></div></div>`;
+  document.getElementById('kgo').addEventListener('click', () => {
+    const v = (document.getElementById('kgate').value || '').trim();
+    if (!v) return;
+    try { localStorage.setItem('snm_key', v); } catch (e) { /* 저장 못해도 이번 실행은 된다 */ }
+    S.key = v;
+    refresh();
+  });
+  document.getElementById('kgate').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('kgo').click(); });
+}
+
+refresh();
+</script>
+</body>
+</html>
