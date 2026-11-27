@@ -259,7 +259,7 @@ function scrHome() {
   const h = S.home;
   if (!h) return '<div class="empty">불러오는 중…</div>';
   const k = h.kpi;
-  const badge = n => n ? '<span class="badge t-urgent">' + n + '</span>' : '';
+  const r = h.real || { exists: false, reason: '서버(GAS)가 실제 주문 매출을 아직 내려주지 않습니다 — 시트 앱스 스크립트 재배포가 필요합니다.' };
   return `
   <h2>오늘의 상태 <span class="muted">${esc(h.stamp)} 기준</span></h2>
   <div class="kpis">
@@ -271,18 +271,32 @@ function scrHome() {
     <div class="kpi"><div class="k">📦 품절</div><div class="v">${k.outOfStock}</div></div>
   </div>
 
+  <h2 style="margin-top:18px">💰 실제 주문 매출 <span class="muted">${esc(r.tab || '주문 탭')} 기준 · 취소 제외</span></h2>
+  ${r.exists === false ? `<div class="card muted">${esc(r.reason || '주문 탭을 읽지 못했습니다.')}</div>` : `
+  <div class="kpis">
+    <div class="kpi"><div class="k">유효 주문</div><div class="v">${r.orders || 0}<span style="font-size:13px">건</span></div></div>
+    <div class="kpi"><div class="k">실 매출(고객 결제)</div><div class="v" style="font-size:18px">${won(r.sales)}</div></div>
+    <div class="kpi"><div class="k">플랫폼 정산액</div><div class="v" style="font-size:18px">${won(r.settled)}</div></div>
+    <div class="kpi"><div class="k">실 순이익</div><div class="v" style="font-size:18px">${profitText(r)}</div></div>
+  </div>
+  ${r.costUnknown ? `<div class="muted" style="margin-top:6px">⚠️ 매입원가 미확인 ${r.costUnknown}건 — 그 건은 순이익에 넣지 않았습니다(0원으로 더하면 이익이 부풀려집니다).</div>` : ''}
+  ${r.cancelled ? `<div class="muted" style="margin-top:4px">취소·환불 ${r.cancelled}건은 매출 합계에서 뺐습니다.</div>` : ''}`}
+
   <h2 style="margin-top:18px">사업자</h2>
   <div class="row">
     ${h.byEntity.map(e => `
       <div class="card" style="flex:1;min-width:260px">
         <div class="muted">${esc(e.entity)}</div>
         <div style="font-size:20px;font-weight:800;margin:4px 0">${esc(e.label)}</div>
+        <div class="kv"><span>실제 주문 · 실 매출</span><b>${e.realOrders || 0}건 · ${won(e.realSales)}</b></div>
+        <div class="kv"><span>실 순이익(원가 확인분)</span><b>${profitText({ orders: e.realOrders, net: e.realNet, costUnknown: e.realCostUnknown })}</b></div>
         <div class="kv"><span>등록 / 판매중</span><b>${e.rows} / ${e.live}</b></div>
-        <div class="kv"><span>금액가중 마진율</span><b>${pct(e.marginRate)}</b>
+        <div class="kv"><span>포폴 1건당 마진율</span><b>${pct(e.marginRate)}</b>
           ${e.marginRate < 40 ? '<span class="badge t-warn">40% 미달</span>' : '<span class="badge t-ok">기준 충족</span>'}</div>
         <div class="kv"><span>40% 미달 판매중</span><b>${e.netUnder40}건</b></div>
-        <div class="kv"><span>세무소명 매출 합</span><b>${won(e.tax)}</b></div>
-        <div class="kv"><span>예상 부가세 합</span><b>${won(e.vat)}</b></div>
+        <div class="kv muted" style="font-size:11.5px"><span>참고 · 포트폴리오 1건당 합계</span></div>
+        <div class="kv"><span>· 세무소명 합</span><b>${won(e.tax)}</b></div>
+        <div class="kv"><span>· 예상 부가세 합</span><b>${won(e.vat)}</b></div>
         <button class="btn" style="margin-top:8px" onclick="setEntity('${esc(e.entity)}')">이 사업자 상품 보기 →</button>
       </div>`).join('')}
   </div>
@@ -291,6 +305,17 @@ function scrHome() {
   ${(h.alerts || []).length ? `<div class="plist">${h.alerts.map(miniAlert).join('')}</div>`
     : '<div class="card muted">긴급·경고가 없습니다.</div>'}
   `;
+}
+
+/** 순이익 표시 — 원가가 일부 미확인이면 확인분만 보이고, 몇 건이 빠졌는지 함께 적는다. */
+function profitText(r) {
+  if (!r || !r.orders) return '—';
+  if (r.costUnknown > 0) {
+    return (r.net ? won(r.net) : '—')
+      + ' <span style="font-size:11px;font-weight:600;color:#b45309">+원가미확인 '
+      + r.costUnknown + '건</span>';
+  }
+  return won(r.net);
 }
 
 function miniAlert(a) {
@@ -463,11 +488,29 @@ function scrAlerts() {
   </div>`;
 }
 
-/* ── 5. 돈(마진·세무) ───────────────────────────────────────── */
+/* ── 5. 돈 — 위: 실제 주문 매출(팔린 돈) / 아래: 등록 상품 1건당 구조(참고용) ── */
 function scrMoney() {
   const m = S.money;
   if (!m) return '<div class="empty">불러오는 중…</div>';
-  const ents = Object.keys(m.byEntity);
+  const r = m.realSales || { exists: false, total: {}, byEntity: {}, recent: [], cancelled: { orders: 0 },
+    reason: '서버(GAS)가 실제 주문 매출을 아직 내려주지 않습니다 — 시트 앱스 스크립트 재배포가 필요합니다.' };
+  const rt = r.total || {};
+  const rEnts = Object.keys(r.byEntity || {});
+  const rRows = rEnts.map(e => {
+    const a = r.byEntity[e];
+    return `<tr><td><b>${esc(e)}</b></td>
+      <td class="n">${a.orders}</td>
+      <td class="n">${won(a.sales)}</td>
+      <td class="n">${won(a.settled)}</td>
+      <td class="n">${won(a.fee)}</td>
+      <td class="n">${a.costUnknown ? '<span class="badge t-warn">미확인 ' + a.costUnknown + '</span>' : won(a.cost)}</td>
+      <td class="n"><b>${won(a.net)}</b>${a.costUnknown ? '<div class="muted" style="font-size:10.5px">원가미확인 ' + a.costUnknown + '건 제외</div>' : ''}</td>
+      <td class="n">${a.costUnknown ? '—' : pct((a.marginRate || 0) * 100)}</td>
+      <td class="n">${a.taxUnknown === a.orders ? '—' : won(a.tax)}</td>
+      <td class="n">${a.taxUnknown === a.orders ? '—' : won(a.vat)}</td></tr>`;
+  }).join('');
+
+  const ents = Object.keys(m.byEntity || {});
   const rows = ents.map(e => {
     const a = m.byEntity[e];
     return `<tr><td><b>${esc(e)}</b></td><td class="n">${a.rows}</td>
@@ -476,38 +519,76 @@ function scrMoney() {
       <td class="n"><b>${pct((a.marginRate || 0) * 100)}</b></td>
       <td class="n">${won(a.tax)}</td><td class="n">${won(a.vat)}</td></tr>`;
   }).join('');
-  const buckets = m.buckets;
-  const totalBuckets = Object.keys(buckets).reduce((s, k) => s + buckets[k], 0) || 1;
+  // 마진 분포 — 계산불가가 0건이면 범례에서 빼다(0건 뱃지가 오해를 만들었다)
+  const buckets = m.buckets || {};
+  const bKeys = Object.keys(buckets).filter(k => k !== '계산불가' || buckets[k] > 0);
+  const totalBuckets = bKeys.reduce((s, k) => s + buckets[k], 0) || 1;
   const colors = { '미달(<20%)': '#dc2626', '20~40%': '#f59e0b', '40~60%': '#16a34a', '60%+': '#065f46', '계산불가': '#d1d5db' };
   return `
-  <h2>마진 · 세무 <span class="muted">신고 단위는 사업자별 — 합계는 참고값</span></h2>
-  <div class="card">
-    <table><thead><tr><th>사업자</th><th>행</th><th>판매가 합</th><th>원가 합</th><th>수수료 합</th>
+  <h2>💰 실제 주문 매출 · 순이익 <span class="muted">${esc(r.tab || '주문 탭')} 기준 — 팔린 돈</span></h2>
+  ${r.exists === false ? `<div class="card muted">${esc(r.reason || '주문 탭을 읽지 못했습니다.')}</div>` : `
+  <div class="kpis">
+    <div class="kpi"><div class="k">유효 주문</div><div class="v">${rt.orders || 0}<span style="font-size:13px">건</span></div></div>
+    <div class="kpi"><div class="k">실 매출</div><div class="v" style="font-size:18px">${won(rt.sales)}</div></div>
+    <div class="kpi"><div class="k">정산액</div><div class="v" style="font-size:18px">${won(rt.settled)}</div></div>
+    <div class="kpi"><div class="k">수수료</div><div class="v" style="font-size:18px">${won(rt.fee)}</div></div>
+    <div class="kpi"><div class="k">실 순이익</div><div class="v" style="font-size:18px">${profitText(rt)}</div></div>
+    <div class="kpi"><div class="k">마진율</div><div class="v" style="font-size:18px">${rt.costUnknown ? '—' : pct((rt.marginRate || 0) * 100)}</div></div>
+  </div>
+  <div class="card" style="margin-top:12px;overflow-x:auto">
+    <table><thead><tr><th>사업자</th><th>주문</th><th>실 매출</th><th>정산액</th><th>수수료</th>
+      <th>매입원가</th><th>실 순이익</th><th>마진율</th><th>세무소명</th><th>예상 부가세</th></tr></thead>
+      <tbody>${rRows || '<tr><td colspan="10" class="muted">주문 없음</td></tr>'
+        }${rt.orders ? `<tr style="background:#fafafa"><td><b>전체</b></td><td class="n">${rt.orders}</td>
+        <td class="n"><b>${won(rt.sales)}</b></td><td class="n"><b>${won(rt.settled)}</b></td><td class="n">${won(rt.fee)}</td>
+        <td class="n">${rt.costUnknown ? '<span class="badge t-warn">미확인 ' + rt.costUnknown + '</span>' : won(rt.cost)}</td>
+        <td class="n"><b>${won(rt.net)}</b></td>
+        <td class="n">${rt.costUnknown ? '—' : pct((rt.marginRate || 0) * 100)}</td>
+        <td class="n">${won(rt.tax)}</td><td class="n">${won(rt.vat)}</td></tr>` : ''}</tbody></table>
+    <div class="muted" style="margin-top:8px">실 매출 = 고객 결제액(총결제액). 정산액 = 플랫폼 정산액. 실 순이익 = 정산 − 매입원가.
+      ${rt.costUnknown ? `<b> 매입원가 미확인 ${rt.costUnknown}건은 0원으로 더하지 않았습니다</b>(0원으로 더하면 이익이 부풀려집니다) — 주문 탭의 매입비용 칸을 채우면 바로 반영됩니다.` : ''}
+      ${r.cancelled && r.cancelled.orders ? ` 취소·환불 ${r.cancelled.orders}건은 합계에서 제외했습니다.` : ''}</div>
+  </div>
+  ${(r.recent || []).length ? `
+  <div class="card" style="margin-top:12px">
+    <h2>최근 주문 <span class="muted">최신순</span></h2>
+    ${r.recent.map(o => `<div class="kv">
+      <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+        <span class="muted">${esc(o.date)} · ${esc(o.market)}</span> ${esc(o.name)}</span>
+      <b style="white-space:nowrap">${won(o.sales)}</b></div>`).join('')}
+  </div>` : ''}`}
+
+  <h2 style="margin-top:22px">📊 등록 상품 마진 구조 <span class="muted">1건당 단가 합계 · 참고용 (실제 매출 아님)</span></h2>
+  <div class="card" style="border-color:#fde68a;background:#fffbeb;font-size:12px;color:#78350f;margin-bottom:10px">
+    아래 표는 <b>등록된 상품 1건을 팔면 얼마인지(단가)</b>를 모두 더한 값입니다. 팔린 돈이 아닙니다 — 실제 매출·순이익은 위 💰 표입니다.
+  </div>
+  <div class="card" style="overflow-x:auto">
+    <table><thead><tr><th>사업자</th><th>등록 행</th><th>판매가 합</th><th>원가 합</th><th>수수료 합</th>
       <th>순마진 합</th><th>마진율</th><th>세무소명 합</th><th>예상 부가세</th></tr></thead>
       <tbody>${rows}</tbody></table>
     <div class="muted" style="margin-top:8px">마진율은 금액 가중(Σ순마진 ÷ Σ판매가)입니다. 단순 평균이 아닙니다.</div>
   </div>
 
   <div class="card" style="margin-top:12px">
-    <h2>마진 분포</h2>
+    <h2>마진 분포 <span class="muted">등록 상품 1건당</span></h2>
     <div class="bar" style="height:14px">
-      ${Object.keys(buckets).map(k => `<i style="position:absolute;left:auto;width:${(buckets[k] / totalBuckets) * 100}%;background:${colors[k]};left:${Object.keys(buckets).slice(0, Object.keys(buckets).indexOf(k)).reduce((s, kk) => s + (buckets[kk] / totalBuckets) * 100, 0)}%"></i>`).join('')}
+      ${bKeys.map(k => `<i style="position:absolute;left:auto;width:${(buckets[k] / totalBuckets) * 100}%;background:${colors[k]};left:${bKeys.slice(0, bKeys.indexOf(k)).reduce((s, kk) => s + (buckets[kk] / totalBuckets) * 100, 0)}%"></i>`).join('')}
     </div>
     <div class="row" style="margin-top:10px">
-      ${Object.keys(buckets).map(k => `<span class="muted"><span class="badge" style="background:${colors[k]};color:#fff">${esc(k)}</span> ${buckets[k]}건</span>`).join('')}
+      ${bKeys.map(k => `<span class="muted"><span class="badge" style="background:${colors[k]};color:#fff">${esc(k)}</span> ${buckets[k]}건</span>`).join('')}
     </div>
   </div>
 
   <div class="row" style="margin-top:12px">
     <div class="card" style="flex:1;min-width:280px">
       <h2>⚠️ 마진 낮은 5건</h2>
-      ${(m.bottom || []).map(r => `<div class="kv" style="cursor:pointer" onclick="openCard(${r._row})">
-        <span>${esc(r.name)}</span><b style="color:${rateColor(r.rate * 100)}">${esc(r.rateText)}</b></div>`).join('') || '<span class="muted">—</span>'}
+      ${(m.bottom || []).map(r2 => `<div class="kv" style="cursor:pointer" onclick="openCard(${r2._row})">
+        <span>${esc(r2.name)}</span><b style="color:${rateColor(r2.rate * 100)}">${esc(r2.rateText)}</b></div>`).join('') || '<span class="muted">—</span>'}
     </div>
     <div class="card" style="flex:1;min-width:280px">
       <h2>🏆 마진 높은 5건</h2>
-      ${(m.top || []).map(r => `<div class="kv" style="cursor:pointer" onclick="openCard(${r._row})">
-        <span>${esc(r.name)}</span><b>${esc(r.rateText)}</b></div>`).join('') || '<span class="muted">—</span>'}
+      ${(m.top || []).map(r2 => `<div class="kv" style="cursor:pointer" onclick="openCard(${r2._row})">
+        <span>${esc(r2.name)}</span><b>${esc(r2.rateText)}</b></div>`).join('') || '<span class="muted">—</span>'}
     </div>
   </div>`;
 }
