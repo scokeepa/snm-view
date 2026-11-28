@@ -3,6 +3,10 @@
 <head>
   <base target="_blank">
   <meta charset="utf-8">
+  <!-- 폰이 980px 유령 폭으로 그리면 @media 가 영영 안 걸린다 — 사이드바가 본문 옆에 붙어
+       본문이 반으로 쪼그라들던 원인(2026-11-28 대표 사진 952·953). viewport 를 실제 폭으로 고정한다. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
   <style>
     :root{
       --bg:#f6f7f9; --card:#ffffff; --ink:#111827; --sub:#6b7280; --line:#e5e7eb;
@@ -139,10 +143,57 @@
     .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
     .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
     /* ── 표 ── */
-    table{width:100%;border-collapse:collapse;font-size:12.5px}
-    th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+    table{width:100%;border-collapse:collapse;font-size:12.5px;word-break:keep-all}
+    th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;
+      word-break:keep-all}
     th{font-size:11px;color:var(--sub);font-weight:600;background:#fafafa}
     td.n{text-align:right;font-variant-numeric:tabular-nums}
+    /* 긴 식별자·URL 만 예외로 끊는다(한글 단어는 끊지 않는다) */
+    td .brk{overflow-wrap:anywhere;word-break:break-word}
+    /* 읽기용 표를 좁은 화면에서 카드로 — 열 이름은 각 칸의 data-l 에서 가져온다 */
+    .tw{max-width:100%}
+    /* 메모 접기 — 표에서 긴 줄이 화면을 다 먹지 않게 1줄로 자른다 */
+    td .clamp1,div.clamp1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+    details.memo{margin-top:4px}
+    details.memo>summary{cursor:pointer;font-size:11px;color:var(--brand);list-style:none}
+    details.memo>summary::-webkit-details-marker{display:none}
+    details.memo>summary:before{content:'▸ '}
+    details.memo[open]>summary:before{content:'▾ '}
+    .box{white-space:pre-wrap;word-break:break-word;background:#fff;border:1px solid var(--line);
+      border-radius:10px;padding:8px 10px;font-size:11.5px;line-height:1.65;max-height:220px;overflow:auto;
+      margin-top:5px}
+    /* ── 주문 요약 카드(핵심 정보) ── */
+    .ocard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:11px 12px;
+      margin-bottom:10px;cursor:pointer}
+    .ocard:hover{border-color:#c7d2fe}
+    .ocard.on{border-color:#93b4fd;box-shadow:0 2px 10px rgba(29,78,216,.08)}
+    .ocard .top{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+    .ocard .nm{font-size:13.5px;font-weight:700;line-height:1.4;margin:8px 0 3px;
+      display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all}
+    .ocard .sub{font-size:11px;color:var(--sub);line-height:1.5}
+    .ocard .money{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+    .ocard .money div{background:#f8fafc;border-radius:9px;padding:6px 8px;min-width:0}
+    .ocard .money .k{font-size:10.5px;color:var(--sub)}
+    .ocard .money .v{font-size:13px;font-weight:800;letter-spacing:-.3px;white-space:nowrap}
+    .ocard .foot{display:flex;gap:4px 10px;flex-wrap:wrap;align-items:center;margin-top:7px;
+      font-size:11.5px;color:var(--sub)}
+    .ocard .memo{margin-top:7px;font-size:11.5px;color:var(--sub);background:#f8fafc;border-radius:8px;
+      padding:5px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .odetail{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:10px 11px;
+      margin:-4px 0 12px}
+    .odetail .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px}
+    .odetail .cards>div{background:#fff;border:1px solid var(--line);border-radius:11px;padding:8px 10px}
+    .odetail h3{font-size:12px;margin:0 0 6px;color:#374151}
+    .odetail .kv{font-size:12px;padding:4px 0}
+    .odetail label.f{margin-top:6px}
+    /* 주문 핵심 표 */
+    table.ocore{font-size:12px}
+    table.ocore th{white-space:nowrap}
+    table.ocore td{padding:7px 8px}
+    table.ocore tr.orow{cursor:pointer}
+    table.ocore tr.orow:hover td{background:#f8faff}
+    table.ocore tr.orow.on td{background:#eef2ff}
+    table.ocore input[onchange^="orderEdit"]{font-size:11.5px;padding:4px 6px;min-width:64px}
     /* ── 상세 ── */
     .hero{background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;border-radius:16px;padding:16px}
     .hero .t{font-size:16px;font-weight:800;line-height:1.4}
@@ -164,7 +215,7 @@
     .toast.on{opacity:1}
     .empty{padding:36px 12px;text-align:center;color:var(--sub);font-size:13px}
     /* ── 모바일 ── */
-    @media (max-width:720px){
+    @media (max-width:768px){
       /* 하단 바 = 셀러픽의 3모드(+공통). 탭은 main 위 칩 줄이 맡는다. */
       #shell{flex-direction:column}
       #nav{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;flex:none;
@@ -183,8 +234,29 @@
       .zhead .zr{margin-left:0}
       .plist{grid-template-columns:1fr}
       .grid2,.grid3{grid-template-columns:1fr}
-      .money3{grid-template-columns:1fr}
+      /* 상품 카드의 돈 6칸 — 폰에서는 2열로 좁혀 한 화면에 다 들어오게 */
+      .money3{grid-template-columns:1fr 1fr}
       #top .stamp{display:none}
+      #top .brand{font-size:13px}
+      h2{font-size:14px}
+      /* 표가 화면 밖으로 잘려 안 보이던 것 — 가로로 밀어 볼 수 있게 한다(열을 지우지는 않는다) */
+      table:not(.rcard){display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+      table:not(.rcard) th,table:not(.rcard) td{white-space:nowrap}
+      /* 읽기용 표는 행 = 카드. 열 이름을 칸 앞에 붙여 세로로 찌그러지지 않게 */
+      table.rcard{display:block;border:0}
+      table.rcard thead{display:none}
+      table.rcard tbody{display:block}
+      table.rcard tr{display:block;background:#fff;border:1px solid var(--line);border-radius:12px;
+        padding:8px 10px;margin:0 0 8px}
+      table.rcard td{display:flex;gap:10px;border:0;padding:3px 0;font-size:12.5px;text-align:left;
+        white-space:normal;overflow-wrap:anywhere}
+      table.rcard td::before{content:attr(data-l);flex:0 0 62px;color:var(--sub);font-size:11px;
+        line-height:1.65;padding-top:1px;word-break:keep-all}
+      table.rcard td[data-l=""]::before{display:none}
+      table.rcard td.n{text-align:left}
+      table.rcard td>span,table.rcard td>b{min-width:0}
+      .ocard .money .v{font-size:12.5px}
+      .odetail .cards{grid-template-columns:1fr}
     }
     @media (max-width:350px){
       #nav .zone{font-size:9px}
@@ -226,7 +298,8 @@ const S = {
   boardAll: null,   // 필터 전 상품 카드 전부 — 칩을 누를 때 이 메모리에서 바로 거른다(서버 재호출 없음)
   restock: null, restockWrite: null,
   orders: null, orderSel: {}, orderRefs: {}, orderChain: null, cols: null, verify: null, orderRow: null, orderDetail: null,
-  of: { tab: 'all', from: '', to: '', market: '', entity: '', q: '', flag: 'all', limit: 100 },
+  orderOpen: null,   // 주문 목록에서 펼쳐 둔 행(상세 아코디언) — 화면을 다시 그려도 유지된다
+  of: { tab: 'all', from: '', to: '', market: '', entity: '', q: '', flag: 'all', limit: 100, view: 'core' },
   // 📊 마켓분석 필터 — 서버(apiHome)가 이 값을 받아 집계한다. 기본은 전체 기간·전체 사업자.
   af: { entity: '', from: '', to: '', preset: 'all' },
   topBasis: 'orders',
@@ -697,7 +770,8 @@ function orderCell_(_o, c) {
   return esc(v === null || v === undefined || v === '' ? '—' : v);
 }
 function orderEditCell_(o, c) {
-  const v = o[c.key] === null || o[c.key] === undefined ? '' : o[c.key];
+  const raw = o[c.key];
+  const v = raw === null || raw === undefined || /^미등록/.test(String(raw)) ? '' : raw;
   if (c.key === 'currency') {
     return `<select onchange="orderEdit(${o._row},'currency',this.value)">${
       ['', 'USD', 'JPY', 'CNY', 'EUR', 'KRW'].map(x => `<option value="${x}"${String(v) === x ? ' selected' : ''}>${x || '—'}</option>`).join('')
@@ -705,11 +779,180 @@ function orderEditCell_(o, c) {
   }
   return `<input value="${esc(v)}" style="width:100%;min-width:70px" onchange="orderEdit(${o._row},'${c.key}',this.value)">`;
 }
+/* ── 주문 목록 — **핵심 정보 먼저**(2026-11-28 대표 지적) ──────────────────
+   원문: *"뭘 보라는 건지 모르겠어"* (사진 954). 표가 `선택·No·진행상태·주문상태·CS메모`
+   다섯 열로 시작해 CS메모 긴 줄이 폭을 다 먹고, 정작 상품명·주문번호·수취인·결제금액·
+   순마진·마켓·발송기한이 화면 밖으로 밀렸다. 그래서:
+     · 기본 = 핵심 보기 — 폰은 카드, 데스크톱은 핵심 열만 남긴 표
+     · 행/카드를 누르면 **상세**가 펼쳐진다 — CS메모 전문(읽기 전용)·원가·소싱처·송장·통관부호
+     · CS메모는 목록에서 1줄로 자르고 제목(title)으로만 보여 준다
+     · 서버 컬럼 44개 전체는 [전체 열] 보기에서 본다(컬럼 설정·CSV·일괄적용은 그대로)
+   새 서버 필드를 만들지 않는다 — 이미 내려오는 행 값만으로 그린다(재배포 없이 정적 화면만 고쳐도 됨). */
+function isPhone_() { return typeof window !== 'undefined' && window.innerWidth <= 768; }
+function setOrderView(v) { S.of.view = v === 'full' ? 'full' : 'core'; S.orderOpen = null; render(); }
+function toggleOrderOpen(row) {
+  S.orderOpen = (S.orderOpen === row ? null : row);
+  render();
+}
+/** 진행·주문 상태 배지 — 판정은 서버가 한 값이고 화면은 색만 고른다. */
+function orderStatusBadges_(o) {
+  const st = String(o.orderStatus || '');
+  const tone = /취소|반품|교환|클레임/.test(st) ? 't-stop'
+    : (/배송완료|구매확정/.test(st) ? 't-ok' : (st === '배송중' ? 't-watch' : 't-wait'));
+  const stage = String(o.stage || '');
+  return `<span class="badge ${tone}">${esc(st || '—')}</span>`
+    + (stage && stage !== st ? `<span class="badge t-muted">${esc(stage)}</span>` : '');
+}
+function orderFlagBadges_(o) {
+  return (o.flags || []).map(f => `<span class="badge ${f === '역마진' ? 't-stop' : 't-warn'}">${esc(f)}</span>`).join(' ');
+}
+/** 발송기한 — 시트 열(shipDue)이 비어 있으면 진행상태 원문의 `발송기한 12-02` 를 쓴다. */
+function orderDue_(o) {
+  if (o.shipDue) return dateShort_(o.shipDue);
+  const m = String(o.statusRaw || '').match(/발송기한\s*(\d{1,2}-\d{1,2})/);
+  return m ? m[1] : '—';
+}
+function orderMemoLine_(o) {
+  return String(o.csMemo || '').replace(/\s+/g, ' ').trim();
+}
+function moneyTone_(v) {
+  if (v === null || v === undefined) return '#6b7280';
+  return Number(v) < 0 ? '#dc2626' : '#166534';
+}
+
+/** 한 주문의 상세 — 목록에서 오른 값을 여기서 다 보고, 쓸 수 있는 칸은 그 자리에서 고친다. */
+function orderDetail_(o) {
+  const kv = (label, value) => `<div class="kv"><span>${esc(label)}</span><b>${value}</b></div>`;
+  const field = (label, key, kind) => `<label class="f">${esc(label)}${orderEditCell_(o, { key: key, kind: kind || 'text' })}</label>`;
+  const memo = String(o.csMemo || '').trim();
+  return `<div class="odetail" data-odet="${o._row}" onclick="event.stopPropagation()">
+    <div class="cards">
+      <div>
+        <h3>🧾 주문 · 수취인</h3>
+        ${kv('주문번호', `<span class="brk">${esc(o.orderNo || '—')}</span>`)}
+        ${kv('결제일', esc(dateShort_(o.paidAt)))}
+        ${kv('마켓 · 사업자', esc([o.market, o.storeName].filter(Boolean).join(' · ') || '—'))}
+        ${kv('수취인', esc(o.receiver || '—'))}
+        ${kv('진행상태(원문)', `<span class="brk">${esc(o.statusRaw || o.orderStatus || '—')}</span>`)}
+        ${field('개인통관부호', 'customsNo')}
+        ${kv('통관조회', `<span class="badge ${o.customsState === '형식일치' ? 't-ok' : (o.customsState === '없음' ? 't-muted' : 't-stop')}">${esc(o.customsState || '—')}</span>`)}
+        <div class="muted" style="margin-top:6px;font-size:11px">연락처·주소·우편번호는 주문 탭에 열이 없어 이 화면에서 보이지 않습니다.</div>
+      </div>
+      <div>
+        <h3>💰 돈 — 결제 · 정산 · 마진</h3>
+        ${kv('총결제액(매출)', won(o.sales))}
+        ${kv('마켓 수수료', won(o.fee))}
+        ${kv('정산액', won(o.settle))}
+        ${kv('총매입비용', o.costKnown ? won(o.cost) : '<span class="muted">미확인</span>')}
+        ${kv('실현 순마진', `<span style="color:${moneyTone_(o.margin)}">${won(o.margin)}</span>${o.marginRate === null || o.marginRate === undefined ? '' : ' (' + pct(o.marginRate * 100) + ')'}`)}
+        <div class="grid2">${field('해외결제외화', 'foreignCost')}${field('원화(카드)', 'krwCost')}</div>
+        <div class="grid2">${field('배대지배송비', 'shipFee')}${field('기타실비', 'etcCost')}</div>
+        <div class="grid2">${field('통화', 'currency')}${kv('적용 환율', esc(o.fx ? Number(o.fx).toFixed(2) + '원' : '—'))}</div>
+        <div class="muted" style="margin-top:4px;font-size:11px">환율은 결제 기록이라 화면에서 고치지 않습니다.</div>
+      </div>
+      <div>
+        <h3>🚚 송장 · 통관</h3>
+        ${field('택배사', 'carrier')}
+        ${field('송장번호', 'tracking')}
+        ${kv('국내택배조회', esc(o.trackLookup || '—'))}
+        ${kv('SMS · 알림톡', esc([...new Set([o.smsCount, o.alimCount].filter(Boolean))].join(' · ') || '미보유'))}
+      </div>
+      <div>
+        <h3>🔗 소싱</h3>
+        ${field('구매처', 'sourceMarket')}
+        ${field('해외 오더넘버', 'orderId')}
+        ${kv('소싱판매자', esc(o.sourceSeller || '—'))}
+        ${kv('소싱원가(현지)', o.sourceCost ? esc(String(o.sourceCost) + ' ' + (o.currency || '')) : '—')}
+        ${kv('링크', [o.productUrl ? `<a class="btn" style="padding:2px 8px;font-size:11px" href="${esc(o.productUrl)}" target="_blank" rel="noopener">상품</a>` : '',
+      o.sourceUrl ? `<a class="btn" style="padding:2px 8px;font-size:11px" href="${esc(o.sourceUrl)}" target="_blank" rel="noopener">소싱</a>` : ''].filter(Boolean).join(' ') || '—')}
+      </div>
+    </div>
+    <div style="margin-top:10px">
+      <h3 style="font-size:12px;margin:0 0 4px">📝 CS메모 <span class="muted" style="font-weight:400">마켓 원문 · 읽기 전용(덮으면 클레임 근거가 사라집니다)</span></h3>
+      <div class="box" style="max-height:260px">${esc(memo || '메모 없음')}</div>
+    </div>
+    <div class="row" style="margin-top:9px">
+      <button class="btn" onclick="event.stopPropagation();openOrderCard(${o._row})">🧾 주문 카드 · 메시지 문구</button>
+      <button class="btn ghost" onclick="event.stopPropagation();toggleOrderOpen(${o._row})">접기 ▴</button>
+    </div>
+  </div>`;
+}
+
+/** 폰용 요약 카드 — 마켓·상태·상품명·결제/정산/마진·수취인·주문번호·발송기한. */
+function orderCard_(o) {
+  const open = S.orderOpen === o._row;
+  const memo = orderMemoLine_(o);
+  return `<div class="ocard${open ? ' on' : ''}" data-od="${o._row}" onclick="toggleOrderOpen(${o._row})">
+    <div class="top">
+      <input type="checkbox" onclick="event.stopPropagation()" onchange="toggleOrderSel(${o._row}, this.checked)"${S.orderSel[o._row] ? ' checked' : ''}>
+      <span class="badge t-muted">#${esc(o.no)}</span>
+      ${orderStatusBadges_(o)}
+      <span class="badge" style="background:#eef2ff;color:#3730a3">${esc(o.market || '—')}</span>
+      ${orderFlagBadges_(o)}
+    </div>
+    <div class="nm">${esc(o.name || '(상품명 없음)')}</div>
+    <div class="sub">${esc(o.optionInfo || (o.qty ? String(o.qty) + '개' : '옵션정보 없음'))}${o.qty && String(o.optionInfo || '').indexOf(String(o.qty)) < 0 ? ' · ' + esc(String(o.qty)) + '개' : ''}</div>
+    <div class="money">
+      <div><div class="k">결제</div><div class="v">${won(o.sales)}</div></div>
+      <div><div class="k">정산</div><div class="v">${won(o.settle)}</div></div>
+      <div><div class="k">순마진</div><div class="v" style="color:${moneyTone_(o.margin)}">${won(o.margin)}</div></div>
+    </div>
+    <div class="foot">
+      <span>👤 ${esc(o.receiver || '—')}</span>
+      <span class="brk">🔖 ${esc(o.orderNo || '—')}</span>
+      <span>⏰ 발송 ${esc(orderDue_(o))}</span>
+    </div>
+    ${memo ? `<div class="memo">📝 ${esc(memo)}</div>` : ''}
+    <div class="foot" style="margin-top:6px"><span class="muted">${open ? '상세 닫기 ▴' : '눌러서 상세 ▾'}</span></div>
+  </div>
+  ${open ? orderDetail_(o) : ''}`;
+}
+
+/** 데스크톱 핵심 표의 한 행 — 송장은 예전처럼 그 자리에서 고칠 수 있게 입력칸을 둔다. */
+function orderCoreRow_(o) {
+  const open = S.orderOpen === o._row;
+  const memo = orderMemoLine_(o);
+  return `<tr class="orow${open ? ' on' : ''}" data-od="${o._row}" onclick="toggleOrderOpen(${o._row})">
+    <td onclick="event.stopPropagation()"><input type="checkbox" onchange="toggleOrderSel(${o._row}, this.checked)"${S.orderSel[o._row] ? ' checked' : ''}></td>
+    <td style="white-space:nowrap">${orderStatusBadges_(o)}<div class="muted" style="font-size:10.5px">#${esc(o.no)}</div>
+      <div style="margin-top:3px">${orderFlagBadges_(o)}</div></td>
+    <td style="white-space:nowrap">${esc(o.market || '—')}<div class="muted" style="font-size:10.5px">${esc(o.storeName || '')}</div></td>
+    <td style="min-width:210px;max-width:340px"><b style="line-height:1.4">${esc(o.name || '')}</b>
+      <div class="muted" style="font-size:10.5px;white-space:normal">${esc(o.optionInfo || '')}${o.qty && String(o.optionInfo || '').indexOf(String(o.qty)) < 0 ? ' · ' + esc(String(o.qty)) + '개' : ''}</div></td>
+    <td style="white-space:nowrap">${esc(o.receiver || '—')}<div class="muted" style="font-size:10.5px">${esc(o.orderNo || '')}</div></td>
+    <td class="n" style="white-space:nowrap">${won(o.sales)}
+      <div class="muted" style="font-size:10.5px">정산 ${won(o.settle)} · 마진 <span style="color:${moneyTone_(o.margin)}">${won(o.margin)}</span></div></td>
+    <td style="white-space:nowrap">${esc(orderDue_(o))}</td>
+    <td onclick="event.stopPropagation()" style="min-width:150px">${orderEditCell_(o, { key: 'carrier', kind: 'text' })}${orderEditCell_(o, { key: 'tracking', kind: 'text' })}</td>
+    <td style="max-width:230px">${memo ? `<div class="clamp1" title="${esc(memo)}">${esc(memo)}</div>` : '<span class="muted">—</span>'}</td>
+  </tr>` + (open ? `<tr class="odet"><td colspan="9" style="padding:0;border-bottom:0">${orderDetail_(o)}</td></tr>` : '');
+}
+
+/** 서버 컬럼 44개 전체 표 — 컬럼 설정·CSV·일괄적용은 이 보기에서 그대로 쓴다. */
+function orderFullTable_(d) {
+  return `<div class="tw" style="overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px">
+  <table style="border-collapse:collapse;font-size:12px;min-width:${Math.max(900, (d.columns || []).length * 110)}px">
+    <thead><tr style="background:#f8fafc;text-align:left">
+      <th style="padding:6px">선택</th>
+      ${(d.columns || []).map(c => `<th style="padding:6px;white-space:nowrap">${esc(c.label)}</th>`).join('')}
+    </tr></thead>
+    <tbody>
+      ${(d.rows || []).map(o => `<tr style="border-top:1px solid var(--line)">
+        <td style="padding:4px 6px"><input type="checkbox" onchange="toggleOrderSel(${o._row}, this.checked)"></td>
+        ${(d.columns || []).map(c => `<td style="padding:4px 6px">${
+      ['carrier', 'tracking', 'customsNo', 'sourceMarket', 'orderId', 'foreignCost', 'krwCost', 'currency'].indexOf(c.key) >= 0
+        ? orderEditCell_(o, c) : orderCell_(o, c)}</td>`).join('')}
+      </tr>`).join('')}
+    </tbody>
+  </table></div>`;
+}
+
 function scrOrdersBody_(o) {
   const d = S.orders;
   if (!d) return '<div class="empty">불러오는 중…</div>';
   if (d.exists === false) return `<div class="card muted">${esc(d.reason || '주문 탭을 읽지 못했습니다.')}</div>`;
   const t = d.totals || {};
+  const view = S.of.view === 'full' ? 'full' : 'core';
   const tabs = (d.tabs || []).map(x => `<span class="chip ${S.of.tab === x.key ? 'on' : ''}" onclick="setOrderTab('${x.key}')">${esc(x.label)} ${x.count}</span>`).join('');
   return `
   <h2>🧾 주문 워크벤치 <span class="muted">${esc(d.stamp || '')} · ${d.total}건</span></h2>
@@ -717,6 +960,10 @@ function scrOrdersBody_(o) {
     <span class="chip ${S.of.flag === 'all' && S.of.tab === 'all' ? 'on' : ''}" onclick="setOrderTab('all')">전체 ${d.counts.all}</span>
     <span class="chip ${S.of.flag === 'normal' ? 'on' : ''}" onclick="setOrderFlag('normal')">정상 ${d.counts.normal}</span>
     <span class="chip ${S.of.flag === 'claim' ? 'on' : ''}" onclick="setOrderFlag('claim')">클레임 ${d.counts.claim}</span>
+    <span style="margin-left:auto;display:flex;gap:6px">
+      <span class="chip ${view === 'core' ? 'on' : ''}" onclick="setOrderView('core')">핵심 보기</span>
+      <span class="chip ${view === 'full' ? 'on' : ''}" onclick="setOrderView('full')">전체 열(${(d.columns || []).length})</span>
+    </span>
   </div>
   <div class="row" style="margin-bottom:8px">${tabs}</div>
   <div class="card" style="margin-bottom:10px">
@@ -749,26 +996,19 @@ function scrOrdersBody_(o) {
       ${S.verify.lines.map(x => `<div>${esc(x)}</div>`).join('') || '<span class="muted">해당 없음</span>'}
     </div></div>` : ''}
   ${S.cols ? `<div class="card" style="margin-bottom:10px">
-    <b>컬럼 설정</b> <span class="muted">체크한 열만 표에 나아갑니다 · 시트(문서)에 저장됩니다</span>
+    <b>컬럼 설정</b> <span class="muted">체크한 열만 「전체 열」 표에 나아갑니다 · 시트(문서)에 저장됩니다</span>
     <button class="btn primary" style="float:right" onclick="saveColumns()">저장</button>
     <div class="row" style="margin-top:8px;max-height:260px;overflow:auto">
       ${S.cols.all.map(c => `<label style="font-size:12px;min-width:150px"><input type="checkbox" id="col-${c.key}" ${S.cols.saved.hidden && S.cols.saved.hidden.indexOf(c.key) >= 0 ? '' : (S.cols.saved.order && S.cols.saved.order.length ? 'checked' : (S.cols.defaultVisible.indexOf(c.key) >= 0 ? 'checked' : ''))}> ${esc(c.label)}</label>`).join('')}
     </div></div>` : ''}
-  <div style="overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px">
-  <table style="border-collapse:collapse;font-size:12px;min-width:${Math.max(900, (d.columns || []).length * 110)}px">
-    <thead><tr style="background:#f8fafc;text-align:left">
-      <th style="padding:6px">선택</th>
-      ${(d.columns || []).map(c => `<th style="padding:6px;white-space:nowrap">${esc(c.label)}</th>`).join('')}
-    </tr></thead>
-    <tbody>
-      ${(d.rows || []).map(o => `<tr style="border-top:1px solid var(--line)">
-        <td style="padding:4px 6px"><input type="checkbox" onchange="toggleOrderSel(${o._row}, this.checked)"></td>
-        ${(d.columns || []).map(c => `<td style="padding:4px 6px">${
-          ['carrier', 'tracking', 'customsNo', 'sourceMarket', 'orderId', 'foreignCost', 'krwCost', 'currency'].indexOf(c.key) >= 0
-            ? orderEditCell_(o, c) : orderCell_(o, c)}</td>`).join('')}
-      </tr>`).join('')}
-    </tbody>
-  </table></div>
+  ${view === 'full' ? orderFullTable_(d)
+    : (isPhone_()
+      ? `<div class="plist" style="grid-template-columns:1fr">${(d.rows || []).map(orderCard_).join('') || '<div class="empty">조건에 맞는 주문이 없습니다.</div>'}</div>`
+      : `<table class="ocore"><thead><tr>
+          <th style="width:26px">선택</th><th>상태</th><th>마켓</th><th>상품</th><th>수취인 · 주문번호</th>
+          <th style="text-align:right">결제 · 정산 · 마진</th><th>발송</th><th>송장</th><th>메모</th>
+        </tr></thead><tbody>${(d.rows || []).map(orderCoreRow_).join('')}</tbody></table>
+        <div class="muted" style="margin-top:6px;font-size:11.5px">행을 누르면 상세(CS메모 전문·원가·소싱처·송장·통관부호)가 펼쳐집니다.</div>`)}
   <div class="row muted" style="margin-top:8px">
     <span>${d.count}건 조회 (전체 ${d.total}건)</span>
     <span>결제 ${won(t.sales)}</span>
@@ -1240,7 +1480,7 @@ function scrCard() {
         </div>
         <div class="t" style="margin-top:8px">${esc(c['상품명'])}</div>
         <div class="s">${esc(c['사업자'])} · ${esc(c['상품번호'])} ${c['그룹ID'] ? '· 그룹 ' + esc(c['그룹ID']) : ''}
-          ${c['등록일'] ? '· 등록 ' + esc(c['등록일']) : ''}
+          ${c['등록일'] ? '· 등록 ' + esc(dateShort_(c['등록일'])) : ''}
           ${c['소싱국가'] ? ' · ' + esc(c['소싱국가']) : ''}${c['소싱처'] ? ' / ' + esc(c['소싱처']) : ''}</div>
         ${stockKind_(c['재고상태']) ? `<div class="s" style="margin-top:4px">${stockKind_(c['재고상태']) === '전량' ? '🔴 전량품절' : '🟠 일부옵션 품절'} — ${esc(stockMemoText_(c['재고 감지메모'], stockKind_(c['재고상태'])))}</div>` : ''}
       </div>
@@ -1271,7 +1511,7 @@ function scrCard() {
       <div class="kv"><span>원화매입가</span><b>${won(c['원화매입가'])}</b></div>
       <div class="kv"><span>국제배송비</span><b>${won(c['예상국제배송비'])}</b></div>
       <div class="kv"><span>총원가</span><b>${won(c['총원가'])}</b></div>
-      <div class="kv"><span>수수료율</span><b>${esc(c['마켓수수료율'])}</b></div>
+      <div class="kv"><span>수수료율</span><b>${feeText_(c['마켓수수료율'])}</b></div>
       <div class="kv"><span>세무소명 매출</span><b>${won(c['세무소명 매출(수수료)'])}</b></div>
       <div class="kv"><span>예상 부가세</span><b>${won(c['예상부가세(간이 1.5%)'])}</b></div>
       <div class="kv"><span>세후 순마진</span><b>${won(c['세후순마진'])} (${esc(c['세후마진율(%)'] || '—')})</b></div>
@@ -1361,6 +1601,56 @@ function stockMemoText_(memo, kind) {
   const t = String(memo || '').replace(/^일부품절:\s*/, '').replace(/^전량품절:\s*/, '').trim();
   if (t) return t;
   return kind === '전량' ? '옵션 확인 필요' : '옵션 확인 필요';
+}
+
+/* ── 재고 종류 — 서버 `Views.gs` 의 stockKind_·stockTone_·stockBadge_ 와 **같은 규칙**이다.
+   #443 에서 화면이 이 세 함수를 부르게 바꿨는데 클라이언트에 정의가 없어, 상품 카드를 열면
+   `ReferenceError: stockKind_ is not defined` 로 크래시했다(2026-11-28 대표 폰 캡처).
+   서버는 목록 요약(stockKind·stockTone)을 내려 주지만, 카드 상세는 `재고상태` 원문만 주므로
+   화면이 같은 규칙으로 되집어야 한다 — 두 벌이 갈라지면 tests 가 잡는다. */
+function stockKind_(s) {
+  const v = String(s === null || s === undefined ? '' : s).trim();
+  if (v === '품절') return '전량';
+  if (v === '일부품절') return '일부';
+  return '';
+}
+function stockTone_(s) {
+  const kind = stockKind_(s);
+  if (kind === '전량') return 'stop';
+  if (kind === '일부') return 'warn';
+  return 'muted';
+}
+function stockBadge_(s) {
+  const kind = stockKind_(s);
+  if (kind === '전량') return '전량품절';
+  if (kind === '일부') return '일부옵션 품절';
+  return '';
+}
+
+/* ── 표시 도우미 — 시트가 준 값의 모양을 화면 문구로 옮긴다(값을 지어내지 않는다). ── */
+/** 날짜 — 시트가 직렬값(46353)으로 준 날짜를 YYYY-MM-DD 로. 문자열은 앞 10자만. */
+function dateShort_(v) {
+  if (v === null || v === undefined || v === '') return '—';
+  const n = Number(v);
+  if (!isNaN(n) && n > 20000 && n < 80000) {          // 엑셀·시트 직렬값(1900-01-01 기준)
+    const d = new Date(Date.UTC(1899, 11, 30) + Math.round(n) * 86400000);
+    const p = x => String(x).padStart(2, '0');
+    return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate());
+  }
+  return String(v).slice(0, 10);
+}
+/** 환율 — 원/1단위. 작은 값(엔·위안)은 소수 자리를 더 보인다. */
+function fxText_(v) {
+  const n = Number(v);
+  if (vIdx(v) || isNaN(n) || n === 0) return '<span class="muted">미입력</span>';
+  return n.toLocaleString('ko-KR', { maximumFractionDigits: n < 100 ? 6 : 3 });
+}
+function vIdx(v) { return v === null || v === undefined || v === ''; }
+/** 수수료율 — 시트는 비율(0.0663)로 적는다. 100을 넘는 값은 이미 %로 적힌 것으로 본다. */
+function feeText_(v) {
+  const n = Number(String(v === null || v === undefined ? '' : v).replace('%', '').trim());
+  if (isNaN(n) || n === 0) return '<span class="muted">—</span>';
+  return n > 1 ? n + '%' : (n * 100).toFixed(2).replace(/\.?0+$/, '') + '%';
 }
 
 /* ── 5. 재입고 · 재판매 (SOP 103) ────────────────────────────── */
@@ -1652,40 +1942,69 @@ async function saveNew() {
 function zoneContractTable_() {
   const zs = zonesArr_();
   const full = !!(S.zones && S.zones.zones);
-  return `<table style="font-size:12px"><thead><tr><th>영역</th><th>이 화면 탭</th><th>정본 시트</th>
+  return `<table class="rcard" style="font-size:12px"><thead><tr><th>영역</th><th>이 화면 탭</th><th>정본 시트</th>
       <th>게이트</th><th>쓰기</th></tr></thead><tbody>
     ${zs.map(z => (z.tabs || []).filter(t => t.nav !== false).map((t, i) => `<tr>
-      <td>${i === 0 ? `<b>${esc(z.name)}</b><div class="muted" style="font-size:10.5px">${esc(z.tagline || '')}</div>` : ''}</td>
-      <td>${esc(t.icon || '')} ${esc(t.label)}</td>
-      <td class="muted">${esc((t.sheets || []).join(' · ') || '—')}</td>
-      <td class="muted">${esc((t.gates || []).join(' · ') || '—')}</td>
-      <td>${t.mode === 'write' ? '<span class="badge t-warn">쓰기</span>' : '<span class="badge t-muted">읽기</span>'}</td>
+      <td data-l="영역">${i === 0 ? `<b>${esc(z.name)}</b><div class="muted" style="font-size:10.5px">${esc(z.tagline || '')}</div>` : '<span class="muted">〃</span>'}</td>
+      <td data-l="탭">${esc(t.icon || '')} ${esc(t.label)}</td>
+      <td data-l="정본 시트" class="muted">${esc((t.sheets || []).join(' · ') || '—')}</td>
+      <td data-l="게이트" class="muted">${esc((t.gates || []).join(' · ') || '—')}</td>
+      <td data-l="쓰기">${t.mode === 'write' ? '<span class="badge t-warn">쓰기</span>' : '<span class="badge t-muted">읽기</span>'}</td>
     </tr>`).join('')).join('')}
   </tbody></table>
   ${full ? '' : '<div class="muted" style="margin-top:6px">⚠️ 서버 계약(apiZones)을 읽지 못해 기본 목록으로 그렸습니다 — 앱스 스크립트 재배포가 필요합니다.</div>'} `;
 }
+
+/** 마켓 「연동 상태」 — 앞머리 상태만 배지로 꺼내고, 뒤에 붙은 날짜별 히스토리 메모는 접어 둔다.
+    (시트에 수십 줄짜리 기록이 한 칸에 들어 있어, 그대로 그리면 표가 그 칸에 다 먹혔다 — 사진 952) */
+function marketLink_(m) {
+  const raw = String((m && m.status) || '').trim();
+  const m2 = raw.match(/^(활성|대기|중지|연동중|미연동|오류|해지|보류)/);
+  const state = m2 ? m2[1] : (raw ? '메모' : '미확인');
+  const memo = (m2 ? raw.slice(m2[1].length) : raw).replace(/^[\s·|—:\-]+/, '').trim();
+  const tone = state === '활성' ? 't-ok' : (state === '대기' || state === '보류' ? 't-wait' : (state === '메모' || state === '미확인' ? 't-muted' : 't-stop'));
+  return { state: state, tone: tone, memo: memo };
+}
+
 function scrSettings() {
   const s = S.settings;
   if (!s) return '<div class="empty">불러오는 중…</div>';
+  const th = s.thresholds || [];
+  // 첫 줄·빈 칸뒤 긴 설명문은 표가 아니라 안내문으로 — 열이 안 맞아 세로로 찌그러지던 줄들
+  const isPara = r => !String(r[1] || '').trim() && !String(r[2] || '').trim();
+  const head = th.find(r => String(r[0] || '').trim() === '구분') || ['구분', '항목', '값', '단위', '적용 위치·근거'];
+  const paras = th.filter(r => isPara(r) && String(r[0] || '').trim());
+  const body = th.filter(r => r !== head && !isPara(r));
   return `
   <h2>설정 · 기준</h2>
   <div class="card">
-    <h2>💱 기준 환율 <span class="muted">설정_비용기준표 A63</span></h2>
-    <table><thead><tr><th>통화</th><th>이름</th><th>원화</th></tr></thead><tbody>
-      ${s.fx.map(f => `<tr><td>${esc(f.code)}</td><td>${esc(f.name)}</td>
-        <td class="n">${Number(f.rate).toLocaleString('ko-KR')}</td></tr>`).join('')}
+    <h2>💱 기준 환율 <span class="muted">설정_비용기준표 A63:C71 · 상품마스터 O열이 이 값을 참조</span></h2>
+    <table class="rcard"><thead><tr><th>통화</th><th>이름</th><th>원화</th></tr></thead><tbody>
+      ${(s.fx || []).map(f => `<tr><td data-l="통화"><b>${esc(f.code)}</b></td><td data-l="이름">${esc(f.name)}</td>
+        <td data-l="원화" class="n">${fxText_(f.rate)}</td></tr>`).join('') || '<tr><td data-l=""><span class="muted">환율표를 읽지 못했습니다.</span></td></tr>'}
     </tbody></table>
+    <div class="muted" style="margin-top:8px;font-size:11.5px;line-height:1.6">원/1단위입니다. 엔·위안은 1단위 기준이라 소수 자리가 깁니다. 값을 고치는 곳은 시트이고, 이 화면은 읽기만 합니다.</div>
   </div>
   <div class="card" style="margin-top:12px">
     <h2>🏬 마켓 · 수수료</h2>
-    <table><thead><tr><th>마켓</th><th>사업자</th><th>수수료율</th><th>연동</th></tr></thead><tbody>
-      ${s.markets.map(m => `<tr><td>${esc(m.name)}</td><td>${esc(m.entity)}</td>
-        <td class="n">${esc(m.fee)}</td><td>${esc(m.status)}</td></tr>`).join('')}
+    <table class="rcard"><thead><tr><th>마켓</th><th>사업자</th><th>수수료율</th><th>연동</th></tr></thead><tbody>
+      ${(s.markets || []).map(m => {
+    const l = marketLink_(m);
+    return `<tr><td data-l="마켓"><b>${esc(m.name)}</b></td>
+        <td data-l="사업자">${esc(m.entity)}</td>
+        <td data-l="수수료율" class="n">${feeText_(m.fee)}</td>
+        <td data-l="연동"><span class="badge ${l.tone}">${esc(l.state)}</span>${l.memo ? `<details class="memo"><summary>메모 ${String(l.memo).length}자</summary><div class="box">${esc(l.memo)}</div></details>` : ''}</td></tr>`;
+  }).join('') || '<tr><td data-l=""><span class="muted">마켓관리 표를 읽지 못했습니다.</span></td></tr>'}
     </tbody></table>
+    <div class="muted" style="margin-top:8px;font-size:11.5px">연동 칸의 긴 기록은 「메모」 를 눌러 펼칩니다(표를 덮지 않게 접어 둔다).</div>
   </div>
   <div class="card" style="margin-top:12px">
     <h2>📐 판정 기준 <span class="muted">설정_비용기준표 A99~ (마진밴드)</span></h2>
-    <table><tbody>${(s.thresholds || []).map(r => `<tr>${r.map((c, i) => `<td class="${i ? 'n' : ''}">${esc(c)}</td>`).join('')}</tr>`).join('') || '<tr><td class="muted">기준표를 읽지 못했습니다.</td></tr>'}</tbody></table>
+    ${paras.length ? `<div class="note" style="margin-bottom:10px">${paras.map(r => esc(String(r[0]))).join('<br><br>')}</div>` : ''}
+    <table class="rcard"><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>
+      ${body.map(r => `<tr>${head.map((h, i) => `<td data-l="${esc(h)}" class="${i === 2 ? 'n' : ''}">${esc(r[i] || '')}</td>`).join('')}</tr>`).join('')
+    || `<tr><td data-l=""><span class="muted">기준표를 읽지 못했습니다.</span></td></tr>`}
+    </tbody></table>
   </div>
   <div class="card" style="margin-top:12px">
     <h2>🧭 영역 계약 <span class="muted">셀러픽 3모드 ↔ 이 화면 · 정본 문서 GAS_WEBAPP_PLAN.md</span></h2>
