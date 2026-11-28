@@ -74,7 +74,9 @@
     .zc .s{font-size:10.5px;color:var(--sub);margin-top:3px;line-height:1.5}
     .zc.hot{border-color:#fecaca;background:#fff7f7}
     .zc.calm{border-color:#bbf7d0;background:#f7fef9}
-    main{flex:1;min-width:0;overflow-y:auto;padding:14px 16px 40px}
+    main{flex:1;min-width:0;min-height:0;overflow-y:auto;padding:14px 16px 40px}
+    /* min-height:0 — 세로 flex(#shell) 안에서 main 이 내용 높이 밑으로 줄지 못해 화면 밖으로
+       밀리면, body 의 overflow:hidden 때문에 마지막 카드가 잘려 다시 올릴 수도 없다(제보 #39316). */
     /* ── 공통 ── */
     h2{font-size:15px;margin:0 0 10px}
     .muted{color:var(--sub);font-size:12px}
@@ -627,26 +629,31 @@ function thumbKey_(s) {
 }
 function thumbIndex_() {
   if (S.thumbIdx) return S.thumbIdx;
-  const byFull = {}, byKey = {};
+  const exact = {}, shortSeen = {};
   ((S.boardAll && S.boardAll.rows) || []).forEach(r => {
     if (!r || !r.thumb) return;
     const f = thumbKey_(r.name);
-    if (!f || byFull[f]) return;
-    byFull[f] = r.thumb;
+    if (!f) return;
+    if (!exact[f]) exact[f] = r.thumb;
     const k = f.slice(0, 12);
-    if (!byKey[k]) byKey[k] = r.thumb;
+    const seen = shortSeen[k] || [];
+    if (seen.indexOf(r.thumb) < 0) seen.push(r.thumb);
+    shortSeen[k] = seen;
   });
-  S.thumbIdx = { byFull: byFull, byKey: byKey };
+  const short = {};
+  Object.keys(shortSeen).forEach(k => { if (shortSeen[k].length === 1) short[k] = shortSeen[k][0]; });
+  S.thumbIdx = { exact: exact, short: short };
   return S.thumbIdx;
 }
-/** {thumb, pid, name} 중 아는 것으로 이미지 URL — 없으면 '' */
+/** {thumb, pid, name} 중 아는 것으로 이미지 URL — 없으면 ''.
+    앞 12자 추측은 **한 사진으로만 모이는 경우**에만 쓴다(남의 사진을 붙이지 않는다). */
 function thumbOf_(o) {
   const x = o || {};
   if (x.thumb) return String(x.thumb);
   const idx = thumbIndex_();
   const f = thumbKey_(x.name || x['상품명']);
   if (!f) return '';
-  return idx.byFull[f] || idx.byKey[f.slice(0, 12)] || '';
+  return idx.exact[f] || idx.short[f.slice(0, 12)] || '';
 }
 /** 정사각 썸네일 한 칸(기본 40px). 사진이 없거나 깨지면 🖼️ 가 남는다. */
 function thumbImg_(src, size) {
