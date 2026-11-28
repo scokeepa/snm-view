@@ -238,6 +238,8 @@
       .money3{grid-template-columns:1fr 1fr}
       #top .stamp{display:none}
       #top .brand{font-size:13px}
+      /* 인라인 width:200px 같은 값이 카드 밖으로 나가지 않게 */
+      main input,main select,main textarea{max-width:100%}
       h2{font-size:14px}
       /* 표가 화면 밖으로 잘려 안 보이던 것 — 가로로 밀어 볼 수 있게 한다(열을 지우지는 않는다) */
       table:not(.rcard){display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
