@@ -223,6 +223,7 @@ const S = {
   compact: false,
   key: bootKey_(),
   home: null, board: null, cards: [], sel: null, alerts: null, money: null, settings: null,
+  boardAll: null,   // 필터 전 상품 카드 전부 — 칩을 누를 때 이 메모리에서 바로 거른다(서버 재호출 없음)
   restock: null, restockWrite: null,
   orders: null, orderSel: {}, orderRefs: {}, orderChain: null, cols: null, verify: null, orderRow: null, orderDetail: null,
   of: { tab: 'all', from: '', to: '', market: '', entity: '', q: '', flag: 'all', limit: 100 },
@@ -418,6 +419,43 @@ function writeBlocked_(gate, fn, writeFns) {
   if ((writeFns || []).indexOf(fn) < 0) return '';
   if (!gate) return '쓰기 잠금: 서버 판을 확인하는 중입니다 — 잠시 뒤 다시 시도하세요';
   return gate.locked ? '쓰기 잠금: ' + gate.reason + ' — ' + gate.recovery : '';
+}
+// 상품 보드 필터 — **메모리에서 거른다**(서버 재호출 없음). 2026-11-28 대표 지적
+// (*"각각의 필터 버튼 누르면 즉시 변경되어야 하는데 수십초 후에 바뀌어서 작동 안되는줄알았어"*)
+// 으로, 칩을 누를 때마다 `apiBoard` 를 다시 부르던 경로를 끊었다. 서버 `apiBoard` 의 조건과
+// 같은 규칙을 카드 필드로 옮긴 것이고, 두 곳이 갈라지지 않는지는 목업 러너가 서버 결과와
+// 나란히 세어 본다(tests.js `filter: 메모리=서버`).
+function cardMatches_(r, f) {
+  const flt = f || {};
+  const t = x => String(x === null || x === undefined ? '' : x);
+  if (flt.entity && t(r.entity) !== flt.entity) return false;
+  if (flt.market && t(r.market) !== flt.market) return false;
+  if (flt.marketKey && t(r.marketKey) !== flt.marketKey) return false;
+  if (flt.country && t(r.countryKey) !== flt.country) return false;
+  if (flt.status && t(r.status) !== flt.status) return false;
+  if (flt.stock && t(r.stock) !== flt.stock) return false;
+  if (flt.alert && t(r.alert) !== flt.alert) return false;
+  if (flt.under40 && !(typeof r.ratePct === 'number' && r.ratePct < 40)) return false;
+  const q = t(flt.text).trim().toLowerCase();
+  if (q) {
+    const hay = [r.name, r.pid, r.groupId, r.source, r.market].map(t).join(' ').toLowerCase();
+    if (hay.indexOf(q) < 0) return false;
+  }
+  return true;
+}
+// 재고 경고 뷰 — **구 서버(재배포 전) 응답도 틀리지 않게** 되돌려 센다.
+//   #443 이전 GAS 는 `stockSplit`·`stockItems` 를 내리지 않는다. 그때 화면이 0건으로 그리면
+//   시트에 품절이 있는데 "품절이 없습니다"라는 거짓말이 된다 — 재고상태 건수로 복원한다.
+//   항목 목록은 없으면 `null` 이고, 화면은 그 표를 아예 그리지 않는다(빈 표도 거짓말이다).
+function stockSplitView_(a) {
+  const al = a || {};
+  if (al.stockSplit) return al.stockSplit;
+  const st = al.stock || {};
+  return { full: st['품절'] || 0, partial: st['일부품절'] || 0, short: st['재고부족'] || 0 };
+}
+function stockItemsView_(a) {
+  const items = (a || {}).stockItems;
+  return Array.isArray(items) ? items : null;
 }
 // </q1-write-result>
 function writeVerify_(r, title) {
@@ -952,7 +990,8 @@ function zoneStrip_(zs) {
     <div class="k">${esc(k)}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
   return `<div class="zcards">
     ${cell('source', '🛒 소싱& · 무엇을 팔까', '판매중 ' + (s.live || 0) + '건',
-      '판매중지 ' + (s.paused || 0) + ' · 품절 ' + (s.outOfStock || 0)
+      '판매중지 ' + (s.paused || 0) + ' · 전량품절 ' + (s.outOfStock || 0)
+      + ' · 일부 ' + (s.partialStock || 0)
       + (s.lowStock ? ' · 재고부족 ' + s.lowStock : ''), sourceHot ? '' : 'calm')}
     ${cell('semi', '📦 반자동 · 상품·경보', '손볼 것 ' + semiHot + '건',
       '긴급 ' + (m.urgent || 0) + ' · 경고 ' + (m.warn || 0)
@@ -994,9 +1033,10 @@ function miniAlert(a) {
   return `
   <div class="pcard" onclick="openCard(${a._row})">
     <div class="meta"><span class="badge t-${tone(a['경보단계'])}">${esc(a['경보단계'])}</span>
+      ${a.stockKind ? `<span class="badge t-${a.stockKind === '전량' ? 'stop' : 'warn'}">${a.stockKind === '전량' ? '전량품절' : '일부옵션 품절'}</span>` : ''}
       <span>${esc(a['마켓'])}</span><span>${esc(a['사업자'])}</span></div>
     <div class="nm">${esc(a['상품명'])}</div>
-    <div class="muted">${esc(a['경보사유'])}</div>
+    <div class="muted">${esc(a['경보사유'])}${a.stockKind ? ' · ' + esc(stockMemoText_(a.stockMemo, a.stockKind)) : ''}</div>
     <div class="nums"><span class="price">${won(a['판매가'])}</span>
       <span class="rate">${esc(a['마진율'] || '—')}</span></div>
   </div>`;
@@ -1033,8 +1073,8 @@ function scrHome() {
       <div class="sub">재고·원가</div></div>
     <div class="kpi"><div class="k">🟡 주의</div><div class="v">${k.watch || 0}</div>
       <div class="sub">마진 흐름</div></div>
-    <div class="kpi"><div class="k">📦 품절</div><div class="v">${k.outOfStock || 0}</div>
-      <div class="sub">재고부족 ${k.lowStock || 0}</div></div>
+    <div class="kpi"><div class="k">🔴 전량품절</div><div class="v">${k.outOfStock || 0}</div>
+      <div class="sub">🟠 일부옵션 ${k.partialStock || 0} · 재고부족 ${k.lowStock || 0}</div></div>
   </div>
 
   <h2 style="margin-top:18px">지금 손봐야 할 것 <span class="muted">긴급 → 경고 순</span></h2>
@@ -1131,12 +1171,16 @@ function scrBoard() {
     <div class="frow"><span class="flab">소싱국가</span>
       ${chip('country', '', '전체')}${chip('country', '미국', '🇺🇸 미국')}${chip('country', '일본', '🇯🇵 일본')}${chip('country', '유럽', '🇪🇺 유럽')}${chip('country', '기타', '기타')}</div>
     <div class="frow"><span class="flab">판매상태</span>
-      ${chip('status', '', '전체')}${chip('status', '판매중', '판매중')}${chip('status', '판매중지', '판매중지')}${chip('status', '삭제', '삭제')}${chip('stock', '품절', '품절(재고)')}</div>
+      ${chip('status', '', '전체')}${chip('status', '판매중', '판매중')}${chip('status', '판매중지', '판매중지')}${chip('status', '삭제', '삭제')}
+      ${chip('stock', '품절', '🔴 전량품절')}${chip('stock', '일부품절', '🟠 일부옵션 품절')}</div>
     <div class="frow"><span class="flab">경보</span>
       ${chip('alert', '', '전체')}${chip('alert', '긴급', '🔴 긴급')}${chip('alert', '경고', '🟠 경고')}${chip('alert', '주의', '🟡 주의')}
       <span class="chip ${f.under40 ? 'on' : ''}" onclick="toggleUnder40()">40% 미달만</span></div>
-    <span class="muted" style="margin-left:auto">${b.total}건</span>
+    <button class="btn" style="padding:5px 10px;font-size:12px" onclick="reloadBoard()">🔄 새로고침</button>
+    <span class="muted" style="margin-left:auto">
+      ${b.total}건${b.cached ? ` / 받아둔 ${b.cached}건에서 즉시 거름` : ''}</span>
   </div>
+  ${b.truncated ? '<div class="muted" style="margin:-4px 0 8px 2px">서버 상한까지만 받았습니다 — 그 밖의 행은 시트에서 확인하세요.</div>' : ''}
   ${b.rows.length ? `<div class="plist">${b.rows.map(pcard).join('')}</div>`
     : '<div class="empty">조건에 맞는 상품이 없습니다.</div>'}
   `;
@@ -1155,10 +1199,12 @@ function pcard(r) {
       <div class="meta">
         <span class="badge t-${r.statusTone}">${esc(r.status)}</span>
         <span class="badge t-${r.alertTone}">${esc(r.alert || '경보없음')}</span>
+        ${r.stockKind ? `<span class="badge t-${r.stockTone}">${r.stockKind === '전량' ? '전량품절' : '일부옵션 품절'}</span>` : ''}
         <span>${esc(where)}</span>
       </div>
       <div class="nm">${esc(r.name)}</div>
       <div class="muted">${esc(r.pid)} ${r.groupId ? '· ' + esc(r.groupId) : ''} ${r.options ? '· 옵션 ' + r.options : ''}</div>
+      ${r.stockKind && r.stockMemo ? `<div class="muted" style="margin-top:2px">${r.stockKind === '전량' ? '🔴' : '🟠'} ${esc(stockMemoText_(r.stockMemo, r.stockKind))}</div>` : ''}
       <div class="nums">
         <span class="price">${esc(r.saleText)}</span>
         <span class="rate" style="color:${rateColor(r.ratePct)}">${esc(r.rateText)}</span>
@@ -1189,12 +1235,14 @@ function scrCard() {
         <div class="meta" style="display:flex;gap:6px;flex-wrap:wrap">
           <span class="badge t-${tone(c['경보단계'])}">${esc(c['경보단계'] || '경보없음')}</span>
           <span class="badge" style="background:rgba(255,255,255,.15);color:#fff">${esc(c['판매상태'])}</span>
+          ${stockKind_(c['재고상태']) ? `<span class="badge t-${stockTone_(c['재고상태'])}">${esc(stockBadge_(c['재고상태']))}</span>` : ''}
           <span class="badge" style="background:rgba(255,255,255,.15);color:#fff">${esc(c['마켓'])}</span>
         </div>
         <div class="t" style="margin-top:8px">${esc(c['상품명'])}</div>
         <div class="s">${esc(c['사업자'])} · ${esc(c['상품번호'])} ${c['그룹ID'] ? '· 그룹 ' + esc(c['그룹ID']) : ''}
           ${c['등록일'] ? '· 등록 ' + esc(c['등록일']) : ''}
           ${c['소싱국가'] ? ' · ' + esc(c['소싱국가']) : ''}${c['소싱처'] ? ' / ' + esc(c['소싱처']) : ''}</div>
+        ${stockKind_(c['재고상태']) ? `<div class="s" style="margin-top:4px">${stockKind_(c['재고상태']) === '전량' ? '🔴 전량품절' : '🟠 일부옵션 품절'} — ${esc(stockMemoText_(c['재고 감지메모'], stockKind_(c['재고상태'])))}</div>` : ''}
       </div>
     </div>
     <div class="money3">
@@ -1267,6 +1315,8 @@ function scrAlerts() {
   const a = S.alerts;
   if (!a) return '<div class="empty">불러오는 중…</div>';
   const c = a.counts;
+  const split = stockSplitView_(a);
+  const stockItems = stockItemsView_(a);
   return `
   <h2>경보함 <span class="muted">판정은 시트 수식 · 여기서는 읽기만</span></h2>
   <div class="kpis">
@@ -1275,7 +1325,23 @@ function scrAlerts() {
     <div class="kpi"><div class="k">🟡 주의</div><div class="v">${c['주의'] || 0}</div></div>
     <div class="kpi"><div class="k">🟢 정상</div><div class="v">${c['정상'] || 0}</div></div>
     <div class="kpi"><div class="k">⚪ 제외</div><div class="v">${c['제외'] || 0}</div></div>
-    <div class="kpi"><div class="k">📦 품절</div><div class="v">${a.stock['품절'] || 0}</div></div>
+    <div class="kpi alert"><div class="k">🔴 전량품절</div><div class="v">${split.full || 0}</div>
+      <div class="sub">옵션 전부 SOLD OUT — 판매중지 검토</div></div>
+    <div class="kpi warnc"><div class="k">🟠 일부옵션 품절</div><div class="v">${split.partial || 0}</div>
+      <div class="sub">그 옵션만 내리면 나머지는 판매 가능</div></div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h2 style="font-size:14px">📦 재고 경고 <span class="muted">전량 품절 → 일부 옵션 품절 순</span></h2>
+    ${stockItems ? `<table><thead><tr><th>구분</th><th>상품</th><th>마켓</th><th>품절 옵션</th><th>판매가</th><th>단계</th></tr></thead>
+    <tbody>${stockItems.map(i => `<tr style="cursor:pointer" onclick="openCard(${i._row})">
+      <td><span class="badge t-${i.stockKind === '전량' ? 'stop' : 'warn'}">${i.stockKind === '전량' ? '전량품절' : '일부옵션 품절'}</span></td>
+      <td>${esc(i.name)}</td>
+      <td>${esc(i.market)}</td>
+      <td>${esc(stockMemoText_(i.stockMemo, i.stockKind))}</td>
+      <td class="n">${won(i.sale)}</td>
+      <td>${i.level ? `<span class="badge t-${tone(i.level)}">${esc(i.level)}</span>` : '<span class="muted">경보없음</span>'}</td>
+    </tr>`).join('') || '<tr><td colspan="6" class="muted">품절 상품이 없습니다.</td></tr>'}</tbody></table>`
+      : '<div class="muted">서버(GAS) 재배포 전입니다 — 그 전에는 위 건수로만 보입니다.</div>'}
   </div>
   <div class="card" style="margin-top:12px">
     <table><thead><tr><th>단계</th><th>상품</th><th>마켓</th><th>사유</th><th>판매가</th><th>마진율</th></tr></thead>
@@ -1283,11 +1349,18 @@ function scrAlerts() {
       <td><span class="badge t-${tone(i['경보단계'])}">${esc(i['경보단계'])}</span></td>
       <td>${esc(i['상품명'])}</td>
       <td>${esc(i['마켓'])}</td>
-      <td>${esc(i['경보사유'])}</td>
+      <td>${esc(i['경보사유'])}${i.stockKind ? ' · ' + esc(stockMemoText_(i.stockMemo, i.stockKind)) : ''}</td>
       <td class="n">${won(i['판매가'])}</td>
       <td class="n">${esc(i['마진율'] || '—')}</td>
     </tr>`).join('') || '<tr><td colspan="6" class="muted">경보 없음</td></tr>'}</tbody></table>
   </div>`;
+}
+
+/** 재고 감지메모 → 화면 문구. 이미 `일부품절: S2 다크브라운 SOLD OUT (4/5 판매중)` 형태다. */
+function stockMemoText_(memo, kind) {
+  const t = String(memo || '').replace(/^일부품절:\s*/, '').replace(/^전량품절:\s*/, '').trim();
+  if (t) return t;
+  return kind === '전량' ? '옵션 확인 필요' : '옵션 확인 필요';
 }
 
 /* ── 5. 재입고 · 재판매 (SOP 103) ────────────────────────────── */
@@ -1639,11 +1712,11 @@ let searchTimer = null;
 function onSearch(v) {
   S.filter.text = v;
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(loadBoard, 220);
+  searchTimer = setTimeout(applyBoardFilter, 60);   // 타이핑 중에도 로컬 필터 — 서버 없음
 }
-function setFilter(k, v) { S.filter[k] = v; loadBoard(); }
-function toggleUnder40() { S.filter.under40 = !S.filter.under40; loadBoard(); }
-function setEntity(e) { S.filter.entity = e; go('board'); loadBoard(); }
+function setFilter(k, v) { S.filter[k] = v; applyBoardFilter(); }        // 0ms — 서버 안 부름
+function toggleUnder40() { S.filter.under40 = !S.filter.under40; applyBoardFilter(); }
+function setEntity(e) { S.filter.entity = e; go('board'); applyBoardFilter(); }
 
 /* ── 홈 마켓분석 — 기간·사업자 필터 · 상위 상품 기준 ─────────────────────── */
 function setHomeEntity(e) { S.af.entity = e; loadHome(); }
@@ -1688,9 +1761,48 @@ async function loadHome() {
   }
 }
 
-async function loadBoard() {
-  S.board = await call('apiBoard', S.filter);
+async function loadBoard(force) {
+  if (force || !S.boardAll) {
+    try {
+      S.boardAll = await call('apiBoard', {});   // 조건 없이 한 번 — 서버 상한(CFG.listCap)까지
+    } catch (e) {
+      toast(e.message);
+      if (!S.boardAll) {
+        S.board = { ok: false, total: 0, rows: [], error: e.message };
+        if (S.tab === 'board') render();
+      }
+      return;
+    }
+  }
+  applyBoardFilter();
+}
+
+/**
+ * 보드 필터 — **메모리에서 0ms**. 서버를 부르지 않는다.
+ *
+ * 2026-11-28 대표 지적: *"각각의 필터 버튼 누르면 즉시 변경되어야 하는데 수십초 후에 바뀌어서
+ * 작동 안되는줄 알았어"*. 종전에는 칩을 누를 때마다 `apiBoard` 를 다시 불렀고, GAS 왕복이
+ * 수십 초 걸려 화면이 멈춘 것처럼 보였다. 필터는 이미 내려온 카드 배열을 자르는 일이므로
+ * 서버가 필요 없다 — 새 데이터는 「🔄 새로고침」을 눌렀을 때만 받는다.
+ */
+function applyBoardFilter() {
+  const all = (S.boardAll && S.boardAll.rows) || [];
+  const rows = all.filter(r => cardMatches_(r, S.filter));
+  S.board = {
+    ok: true, total: rows.length, rows: rows,
+    stamp: (S.boardAll && S.boardAll.stamp) || '',
+    cached: all.length, local: true,
+    truncated: !!(S.boardAll && S.boardAll.truncated)
+  };
   if (S.tab === 'board') render();
+}
+
+/** 서버 `apiBoard` 의 조건과 **같은 규칙**을 카드 필드로 옮긴 것 — 두 곳이 갈라지면 테스트가 잡는다. */
+/** 시트에서 다시 받기 — 필터는 그대로 두고 데이터만 새로. */
+async function reloadBoard() {
+  await loadBoard(true);
+  const n = (S.boardAll && S.boardAll.rows.length) || 0;
+  toast('시트에서 다시 받았습니다 · ' + n + '건');
 }
 
 async function openCard(row) {
@@ -1748,7 +1860,7 @@ async function refresh() {
          <div class="muted">허용 명단(스크립트 속성 ALLOWED_EMAILS)에 이 주소를 추가해야 열립니다.</div></div>`;
       return;
     }
-    await loadBoard();
+    await loadBoard(true);
     render();
   } catch (e) {
     document.getElementById('main').innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
