@@ -24,15 +24,49 @@
     #top button{background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:8px;
       padding:7px 10px;font-size:12px;cursor:pointer}
     #top button:hover{background:rgba(255,255,255,.22)}
-    /* ── 좌측 내비(데스크톱) ── */
+    /* ── 좌측 내비(데스크톱) — 셀러픽 3모드(영역) → 그 영역의 탭 ── */
     #shell{display:flex;flex:1;min-height:0}
-    #nav{width:150px;flex:0 0 150px;background:#fff;border-right:1px solid var(--line);padding:8px}
-    #nav .item{display:flex;align-items:center;gap:8px;padding:10px;border-radius:10px;cursor:pointer;
-      font-size:13px;color:#374151;margin-bottom:2px}
+    #nav{width:168px;flex:0 0 168px;background:#fff;border-right:1px solid var(--line);padding:8px;
+      overflow-y:auto}
+    #nav .zones{display:flex;flex-direction:column;gap:3px}
+    #nav .zone{display:flex;align-items:center;gap:6px;padding:9px 9px;border-radius:10px;cursor:pointer;
+      font-size:12.5px;color:#374151;margin-bottom:2px;line-height:1.25}
+    #nav .zone:hover{background:#f3f4f6}
+    #nav .zone.on{background:var(--dark);color:#fff;font-weight:700}
+    #nav .zone .zn{margin-left:auto;font-size:10.5px;font-weight:700;background:#fee2e2;color:#991b1b;
+      border-radius:999px;padding:1px 6px}
+    #nav .zone.on .zn{background:#fff;color:var(--dark)}
+    #nav .zsep{font-size:10px;color:#9ca3af;letter-spacing:.3px;margin:10px 0 4px 6px}
+    #nav .item{display:flex;align-items:center;gap:7px;padding:9px 10px;border-radius:10px;cursor:pointer;
+      font-size:12.5px;color:#374151;margin-bottom:2px}
     #nav .item:hover{background:#f3f4f6}
     #nav .item.on{background:#eef2ff;color:var(--brand);font-weight:700}
     #nav .item .n{margin-left:auto;font-size:11px;background:#fee2e2;color:#991b1b;
       border-radius:999px;padding:1px 6px}
+    /* 모바일: 영역은 하단 바, 탭은 main 위 가로 칩 줄(#subtabs). 데스크톱에선 숨긴다. */
+    #subtabs{display:none}
+    #subtabs .sublab{font-size:10.5px;color:var(--sub);align-self:center;white-space:nowrap}
+    #subtabs .item{display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:999px;
+      border:1px solid var(--line);background:#fff;font-size:12px;cursor:pointer;color:#374151;
+      white-space:nowrap;flex:0 0 auto}
+    #subtabs .item.on{background:var(--dark);color:#fff;border-color:var(--dark);font-weight:700}
+    #subtabs .item .n{background:#fee2e2;color:#991b1b;border-radius:999px;padding:0 5px;
+      font-size:10.5px;font-weight:700}
+    /* 각 화면 머리 — 어느 영역·어떤 정본 시트·어떤 게이트의 값인지 */
+    .zhead{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:11.5px;
+      padding:0 0 8px;margin-bottom:10px;border-bottom:1px dashed var(--line);color:var(--sub)}
+    .zhead .zl{display:flex;gap:6px;align-items:baseline}
+    .zhead .zl b{font-size:12.5px;color:var(--ink)}
+    .zhead .zr{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-left:auto}
+    /* 홈 맨 위 '3영역 현황' 띠 */
+    .zcards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+    .zc{background:#fff;border:1px solid var(--line);border-radius:14px;padding:11px 12px;cursor:pointer}
+    .zc:hover{border-color:#c7d2fe;box-shadow:0 2px 10px rgba(29,78,216,.08)}
+    .zc .k{font-size:11px;color:var(--sub);font-weight:700}
+    .zc .v{font-size:19px;font-weight:800;letter-spacing:-.5px;margin-top:3px}
+    .zc .s{font-size:10.5px;color:var(--sub);margin-top:3px;line-height:1.5}
+    .zc.hot{border-color:#fecaca;background:#fff7f7}
+    .zc.calm{border-color:#bbf7d0;background:#f7fef9}
     main{flex:1;min-width:0;overflow-y:auto;padding:14px 16px 40px}
     /* ── 공통 ── */
     h2{font-size:15px;margin:0 0 10px}
@@ -57,11 +91,30 @@
     .kpi .k{font-size:11px;color:var(--sub)}
     .kpi .v{font-size:22px;font-weight:800;margin-top:2px;letter-spacing:-.5px}
     .kpi.alert .v{color:var(--urgent)} .kpi.warnc .v{color:#b45309}
+    /* 마켓분석 KPI — 금액이 들어가므로 조금 더 넓게, 설명줄(sub)을 함께 */
+    .kpis.rich{grid-template-columns:repeat(auto-fit,minmax(158px,1fr))}
+    .kpi .sub{font-size:10.5px;color:var(--sub);margin-top:3px;line-height:1.5}
+    .kpi .v .u{font-size:11px;font-weight:600;color:var(--sub);margin-left:3px}
+    .kpi .v.money{font-size:17px;letter-spacing:-.4px}
+    .mbar{height:5px;border-radius:999px;background:#eef0f4;margin-top:6px;overflow:hidden}
+    .mbar i{display:block;height:100%;border-radius:999px;background:#3b82f6}
+    .mbar i.g{background:#22c55e}
+    .note{background:#fefce8;border:1px solid #fde68a;color:#78350f;border-radius:12px;padding:11px 13px;
+      font-size:12px;line-height:1.75}
     /* ── 상품 카드 목록 ── */
-    .plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}
+    .plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px}
     .pcard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;cursor:pointer;
       transition:box-shadow .12s,border-color .12s}
+    .pcard.withthumb{display:flex;gap:11px;align-items:flex-start}
     .pcard:hover{border-color:#c7d2fe;box-shadow:0 2px 10px rgba(29,78,216,.08)}
+    /* 정사각형 썸네일 — 왼쪽 고정 72px, 사진은 cover 로 잘라 채운다. 없으면 조용한 플레이스홀더 */
+    .pcard .thumb{flex:0 0 72px;width:72px;height:72px;border-radius:10px;overflow:hidden;
+      position:relative;background:#f1f5f9;border:1px solid #eef1f5}
+    .pcard .thumb img{position:relative;z-index:1;width:72px;height:72px;object-fit:cover;display:block;
+      background:#f1f5f9}
+    .pcard .thumb .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+      font-size:22px;color:#c7cdd6}
+    .pcard .body{flex:1;min-width:0}
     .pcard .nm{font-size:13.5px;font-weight:700;line-height:1.35;margin:4px 0 6px;
       display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
     .pcard .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:11px;color:var(--sub)}
@@ -73,6 +126,8 @@
     .bar b{position:absolute;top:-2px;bottom:-2px;width:2px;background:#ef4444;left:40%}
     /* ── 필터 ── */
     .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+    .frow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;width:100%}
+    .frow .flab{font-size:11px;color:var(--sub);min-width:54px}
     .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;
       font-size:12px;cursor:pointer;color:#374151}
     .chip.on{background:var(--dark);color:#fff;border-color:var(--dark)}
@@ -110,23 +165,29 @@
     .empty{padding:36px 12px;text-align:center;color:var(--sub);font-size:13px}
     /* ── 모바일 ── */
     @media (max-width:720px){
+      /* 하단 바 = 셀러픽의 3모드(+공통). 탭은 main 위 칩 줄이 맡는다. */
+      #shell{flex-direction:column}
       #nav{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;flex:none;
-        display:flex;border-right:0;border-top:1px solid var(--line);padding:4px 2px;z-index:10}
-      #nav .item{flex:1;flex-direction:column;gap:2px;padding:7px 2px;font-size:10.5px;text-align:center;
-        justify-content:center}
-      #nav .item .n{position:absolute;transform:translate(14px,-10px)}
-      /* 긴 라벨(`매출·정산`)은 한 줄에 들어가게만 살짝 줄인다 — 폰 폭(360~412px)에서
-         가운뎃점에서 줄이 바뀌면 지저분하고, 하단 바 높이도 들쭉날쭉해진다. */
-      #nav .item[data-tab="money"]{font-size:9.5px;letter-spacing:-.3px;white-space:nowrap;
-        padding-left:0;padding-right:0}
-      main{padding:10px 10px 72px}
+        border-right:0;border-top:1px solid var(--line);padding:4px 2px;z-index:10;overflow:visible}
+      #nav #nav-tabs,#nav .zsep{display:none}
+      #nav .zones{flex-direction:row;gap:0}
+      #nav .zone{flex:1;flex-direction:column;gap:1px;padding:6px 2px;font-size:10px;text-align:center;
+        justify-content:center;line-height:1.2;position:relative;border-radius:8px}
+      #nav .zone .zn{position:absolute;top:1px;right:6px;transform:none}
+      #subtabs{display:flex;gap:6px;overflow-x:auto;padding:8px 10px 6px;background:var(--bg);
+        border-bottom:1px solid var(--line);flex:0 0 auto;-webkit-overflow-scrolling:touch}
+      main{padding:10px 10px 96px}
+      /* 홈의 3영역 띠는 폰에서 한 줄 가로 스크롤 — 세로로 쌓으면 마켓분석이 화면 밖으로 밀린다 */
+      .zcards{display:flex;overflow-x:auto;gap:8px;-webkit-overflow-scrolling:touch}
+      .zc{flex:0 0 200px}
+      .zhead .zr{margin-left:0}
       .plist{grid-template-columns:1fr}
       .grid2,.grid3{grid-template-columns:1fr}
       .money3{grid-template-columns:1fr}
       #top .stamp{display:none}
     }
     @media (max-width:350px){
-      #nav .item[data-tab="money"]{font-size:8.5px;letter-spacing:-.4px}
+      #nav .zone{font-size:9px}
     }
   </style>
 </head>
@@ -141,14 +202,13 @@
 </div>
 
 <div id="shell">
+  <!-- 영역(셀러픽 3모드 + 공통)과 그 영역의 탭은 Zones.gs(apiZones) 계약을 받아 그린다 -->
   <nav id="nav">
-    <div class="item on" data-tab="home">🏠 홈</div>
-    <div class="item" data-tab="board">📦 상품</div>
-    <div class="item" data-tab="alerts">🚨 경보<span class="n" id="nav-alerts" style="display:none"></span></div>
-    <div class="item" data-tab="money">💰 매출·정산</div>
-    <div class="item" data-tab="new">➕ 등록</div>
-    <div class="item" data-tab="settings">⚙️ 설정</div>
+    <div class="zones" id="nav-zones"></div>
+    <div class="zsep">이 영역의 화면</div>
+    <div id="nav-tabs"></div>
   </nav>
+  <div id="subtabs"></div>
   <main id="main"><div class="empty">불러오는 중…</div></main>
 </div>
 
@@ -163,12 +223,207 @@ const S = {
   compact: false,
   key: bootKey_(),
   home: null, board: null, cards: [], sel: null, alerts: null, money: null, settings: null,
-  filter: { entity: '', market: '', status: '', alert: '', text: '', under40: false },
+  restock: null, restockWrite: null,
+  orders: null, orderSel: {}, orderRefs: {}, orderChain: null, cols: null, verify: null, orderRow: null, orderDetail: null,
+  of: { tab: 'all', from: '', to: '', market: '', entity: '', q: '', flag: 'all', limit: 100 },
+  // 📊 마켓분석 필터 — 서버(apiHome)가 이 값을 받아 집계한다. 기본은 전체 기간·전체 사업자.
+  af: { entity: '', from: '', to: '', preset: 'all' },
+  topBasis: 'orders',
+  filter: { entity: '', marketKey: '', country: '', status: '', stock: '', alert: '', text: '', under40: false },
+  zones: null,            // Zones.gs 계약(셀러픽 3모드 ↔ 탭) — apiZones() 응답
+  zone: '',               // 지금 서 있는 영역 키
   who: null
 };
 
+/* ───────────────────────────────────────────────────────────────
+   영역 계약 — 셀러픽 3모드(소싱& · 반자동 · 배대지·정산) + 공통
+   정본은 서버 `Zones.gs`(apiZones)다. 아래 ZONE_FALLBACK 은 **구 백엔드 폴백**이다 —
+   폰이 정적 화면을 새로 받았는데 GAS 쪽이 아직 재배포 전이면 apiZones 가 없어
+   내비가 비어 버리므로, 같은 모양의 최소 목록을 들고 있다(문서 GAS_WEBAPP_PLAN §6).
+   재배포를 확인한 뒤 이 상수를 지우면 계약은 한 곳(Zones.gs)만 남는다.
+   ─────────────────────────────────────────────────────────────── */
+const ZONE_FALLBACK = [
+  { key: 'source', name: '소싱&', tagline: '무엇을 팔까 — 소싱·재입고', tabs: [
+    { key: 'new', label: '등록', icon: '➕', nav: true, mode: 'write', badge: '', sheets: [], gates: [] },
+    { key: 'restock', label: '재입고', icon: '📦', nav: true, mode: 'write', badge: 'restock', sheets: [], gates: [] }] },
+  { key: 'semi', name: '반자동', tagline: '상품·경보·게이트', tabs: [
+    { key: 'board', label: '상품', icon: '📦', nav: true, mode: 'read', badge: '', sheets: [], gates: [] },
+    { key: 'alerts', label: '경보', icon: '🚨', nav: true, mode: 'read', badge: 'alerts', sheets: [], gates: [] },
+    { key: 'card', label: '상품 카드', icon: '🔎', nav: false, mode: 'read', badge: '', sheets: [], gates: [] }] },
+  { key: 'fulfil', name: '배대지·정산', tagline: '주문·마켓분석·정산', tabs: [
+    { key: 'home', label: '마켓분석', icon: '🏠', nav: true, mode: 'read', badge: '', sheets: [], gates: [] },
+    { key: 'orders', label: '주문', icon: '🧾', nav: true, mode: 'write', badge: 'claims', sheets: [], gates: [] },
+    { key: 'money', label: '매출·정산', icon: '💰', nav: true, mode: 'read', badge: '', sheets: [], gates: [] },
+    { key: 'order', label: '주문 카드', icon: '🧾', nav: false, mode: 'write', badge: '', sheets: [], gates: [] }] },
+  { key: 'common', name: '공통', tagline: '설정·기준', tabs: [
+    { key: 'settings', label: '설정', icon: '⚙️', nav: true, mode: 'read', badge: '', sheets: [], gates: [] }] }
+];
+
+const ZONE_ICON = { source: '🛒', semi: '📦', fulfil: '💰', common: '⚙️' };
+
+function zonesArr_() {
+  return (S.zones && S.zones.zones && S.zones.zones.length) ? S.zones.zones : ZONE_FALLBACK;
+}
+function zoneMeta_(key) {
+  const zs = zonesArr_();
+  for (let i = 0; i < zs.length; i++) if (zs[i].key === key) return zs[i];
+  return null;
+}
+function tabMeta_(key) {
+  const zs = zonesArr_();
+  for (let i = 0; i < zs.length; i++) {
+    const tabs = zs[i].tabs || [];
+    for (let j = 0; j < tabs.length; j++) {
+      if (tabs[j].key === key) {
+        const t = Object.assign({}, tabs[j]);
+        t.zone = zs[i].key; t.zoneName = zs[i].name; t.zoneTagline = zs[i].tagline;
+        return t;
+      }
+    }
+  }
+  return null;
+}
+/** 옛 이름(시트 메뉴 `상품 찾기` = 'search')과 모르는 탭을 실제 화면으로 돌린다. */
+function normalizeTab_(k) {
+  if (k === 'search') return 'board';
+  return tabMeta_(k) ? k : 'home';
+}
+
+/* 탭 배지 — 숫자는 전부 서버가 센 값이다(화면은 임계값을 만들지 않는다). */
+function badgeNum_(name) {
+  if (!name) return 0;
+  const h = S.home || {};
+  const k = h.kpi || {};
+  const zs = h.zones || {};
+  if (name === 'alerts') return (k.urgent || 0) + (k.warn || 0);
+  if (name === 'restock') return (S.restock && S.restock.counts && S.restock.counts.ready) || 0;
+  if (name === 'claims') return (zs.fulfil && zs.fulfil.claims) || 0;
+  if (name === 'under40') return (zs.semi && zs.semi.under40) || 0;
+  return 0;
+}
+
+function renderNav() {
+  const zs = zonesArr_();
+  const active = (tabMeta_(S.tab) || {}).zone || zs[0].key;
+  S.zone = active;
+  const box = document.getElementById('nav-zones');
+  if (box) {
+    box.innerHTML = zs.map(z => {
+      const tabs = (z.tabs || []).filter(t => t.nav !== false);
+      const n = tabs.reduce((s, t) => s + badgeNum_(t.badge), 0);
+      return `<div class="zone${z.key === active ? ' on' : ''}" data-zone="${esc(z.key)}"
+        title="${esc(z.tagline || '')}"><span>${ZONE_ICON[z.key] || '•'}</span>
+        <span class="lb">${esc(z.name)}</span>${n ? `<span class="zn">${n}</span>` : ''}</div>`;
+    }).join('');
+  }
+  const cur = zoneMeta_(active) || { name: '', tabs: [] };
+  const chips = (cur.tabs || []).filter(t => t.nav !== false).map(tabChip_).join('');
+  const nt = document.getElementById('nav-tabs');
+  if (nt) nt.innerHTML = chips;
+  const st = document.getElementById('subtabs');
+  if (st) st.innerHTML = `<span class="sublab">${esc(cur.name === '공통' ? '공통' : cur.name || '')}</span>` + chips;
+}
+
+function tabChip_(t) {
+  const n = badgeNum_(t.badge);
+  return `<div class="item${S.tab === t.key ? ' on' : ''}" data-tab="${esc(t.key)}"
+    title="${esc(t.desc || '')}"><span>${esc(t.icon || '')}</span>
+    <span class="lb">${esc(t.label)}</span>${n ? `<span class="n">${n}</span>` : ''}</div>`;
+}
+
+/**
+ * 각 화면의 머리 — 셀러픽 3영역 맥락을 화면마다 한 줄로 남긴다.
+ *   「어느 영역 · 무엇 · 쓰기/읽기 · 정본 시트 · 게이트」
+ * 정본 시트·게이트는 서버 계약(Zones.gs)이 준 값이고, 화면은 문구를 만들지 않는다.
+ */
+function zoneHead_() {
+  const t = tabMeta_(S.tab);
+  if (!t) return '';
+  const write = t.mode === 'write';
+  const sheets = (t.sheets || []).join(' · ');
+  const gates = (t.gates || []).join(' · ');
+  return `<div class="zhead">
+    <span class="zl"><b>${esc(t.zoneName)}</b>
+      <span>${esc(t.zoneTagline || '')}</span></span>
+    <span class="zr">
+      <span class="badge ${write ? 't-warn' : 't-muted'}">${write ? '✍️ 쓰기' : '읽기 전용'}</span>
+      ${sheets ? `<span>정본 ${esc(sheets)}</span>` : ''}
+      ${gates ? `<span>게이트 ${esc(gates)}</span>` : ''}
+    </span></div>`;
+}
+
+
 // 시트를 고치는 함수는 서버에서 접근 키를 한 번 더 검사한다(Code.gs requireKey_).
-const WRITE_FNS = ['apiCreateProduct', 'apiSetStatus'];
+const WRITE_FNS = ['apiCreateProduct', 'apiSetStatus', 'apiRestockResume',
+  'apiOrderSetFields', 'apiOrderBulkApply', 'apiOrderColumnSettingsSave'];
+
+// <q1-write-result>
+// Q1 — 서버가 돌려준 쓰기 결과(outcome·changed·warnings)를 카드 줄로 옮긴다. DOM 을 쓰지 않는 구간이라
+// 목업 러너(tests/run_tests.py)가 이 구간만 꺼내 실제 .gs 응답으로 검사한다. 판정은 서버가 했다 —
+// 화면은 outcome 을 이름으로 옮기기만 하고, outcome 이 없으면(재배포 전 서버) '확인 불가'로 둔다.
+const WRITE_OUTCOME = {
+  success: { label: '저장 완료', tone: 'ok', ok: true },
+  unchanged: { label: '바뀐 값 없음', tone: 'muted', ok: true },
+  partial: { label: '일부 실패', tone: 'warn', ok: false },
+  failed: { label: '저장 실패', tone: 'alert', ok: false }
+};
+const WRITE_TONE_CLASS = { ok: 't-ok', muted: 't-muted', warn: 't-warn', alert: 't-stop' };
+function writeResult_(r) {
+  const res = r || {};
+  const meta = WRITE_OUTCOME[res.outcome] || { label: '결과 확인 불가(서버 재배포 전)', tone: 'muted', ok: false };
+  const blank = v => (v === '' || v === null || v === undefined ? '(빈칸)' : String(v));
+  const changed = res.changed || [];
+  const lines = changed.map(c => (c.row ? c.sheet + ' ' + c.row + '행' : c.sheet) + ' · ' + c.field + ': '
+    + blank(c.before) + ' → ' + blank(c.after));
+  if (res.warnings) res.warnings.forEach(w => lines.push('⚠ ' + w));
+  else (res.failed || []).forEach(f => lines.push('⚠ 행 ' + f.row + ': ' + f.reason));
+  return { label: meta.label, tone: meta.tone, ok: meta.ok, count: changed.length, lines: lines };
+}
+// 주문 쓰기 확인값 — 목록 행의 {row, id, v}. 행번호만으로는 저장하지 않는다(서버가 거부한다).
+function orderRefs_(rows) {
+  const m = {};
+  (rows || []).forEach(o => { if (o && o._id && o._v) m[o._row] = { row: o._row, id: o._id, v: o._v }; });
+  return m;
+}
+// Q5 매입가 미입력 — 서버 응답(apiCostMissing) → 표 줄. 상태 이름만 옮기고, 오류를 '없음'으로 바꾸지 않는다.
+const COST_STATE_LABEL = { missing: '미입력', zero: '0원 입력(확인 필요)', formula_zero: '수식 결과 0(확인 필요)', invalid: '값 오류' };
+function costMissingView_(r) {
+  const res = r || {};
+  if (res.ok === false) return { error: res.error || '목록을 읽지 못했습니다', empty: '', rows: [] };
+  if (res.exists === false) return { error: res.reason || '주문 탭을 찾지 못했습니다', empty: '', rows: [] };
+  const rows = (res.rows || []).map(x => Object.assign({}, x, { label: COST_STATE_LABEL[x.state] || '확인 불가' }));
+  return { error: '', rows: rows, total: res.total || 0, offset: res.offset || 0, limit: res.limit || 50,
+    counts: res.counts || {}, empty: rows.length ? '' : '이 조건에 매입가 확인이 필요한 주문이 없습니다.' };
+}
+// 화면↔GAS 판 게이트(T-06 Q4) — 쓰기 전에 읽기 전용 apiVersion 으로 판을 맞춘다. 다르거나 모르면 쓰기 호출을
+// 보내지 않는다(서버에 닿기 전 잠금). 읽기는 막지 않는다. Code.gs WEB_CONTRACT 와 같아야 한다.
+const SCREEN_CONTRACT = 'ns-webapp/2';
+const VERSION_RECOVERY = '정적 화면과 GAS 를 같은 판으로 함께 다시 배포한 뒤 새로고침하세요. 읽기는 계속 됩니다.';
+function versionGate_(resp, err) {
+  if (err) {
+    const msg = String((err && err.message) || err);
+    if (/없는 API|no_route|not found/i.test(msg)) {
+      return { locked: true, reason: '서버(GAS)가 이전 판입니다 — 판 확인 기능이 없습니다', recovery: VERSION_RECOVERY };
+    }
+    return { locked: true, reason: '서버 판을 확인하지 못했습니다(' + msg + ')', recovery: '잠시 뒤 새로고침하세요. 판이 확인되기 전에는 쓰기를 잠급니다.' };
+  }
+  if (!resp || resp.contract !== SCREEN_CONTRACT) {
+    return { locked: true, reason: '화면과 서버의 판이 다릅니다(화면 ' + SCREEN_CONTRACT + ' · 서버 ' + ((resp && resp.contract) || '없음') + ')',
+      recovery: VERSION_RECOVERY };
+  }
+  return { locked: false, contract: SCREEN_CONTRACT };
+}
+/** 쓰기 호출을 막아야 하면 그 사유, 아니면 ''. 판 확인 전(gate 없음)도 막는다. */
+function writeBlocked_(gate, fn, writeFns) {
+  if ((writeFns || []).indexOf(fn) < 0) return '';
+  if (!gate) return '쓰기 잠금: 서버 판을 확인하는 중입니다 — 잠시 뒤 다시 시도하세요';
+  return gate.locked ? '쓰기 잠금: ' + gate.reason + ' — ' + gate.recovery : '';
+}
+// </q1-write-result>
+function writeVerify_(r, title) {
+  const w = writeResult_(r);
+  return { title: title + ' · ' + w.label, tone: w.tone, d: { count: w.count, note: r && r.note }, lines: w.lines };
+}
 
 // 정적 화면(깃허브 등 다른 호스트) 빌드에서만 채워진다. 비어 있으면 GAS HtmlService 안에서 도는 화면이다.
 const STATIC_API = 'https://script.google.com/macros/s/AKfycbyO9e8PIFryQBmRv0OnaEE8WIjKAYtiC5q3X6JA-1J92tbVsgYZd1mdByb97t7_H_3x/exec';
@@ -193,6 +448,8 @@ function bootKey_() {
    ─────────────────────────────────────────────────────────────── */
 function call(fn) {
   const args = Array.prototype.slice.call(arguments, 1);
+  const blocked = writeBlocked_(S.versionGate, fn, WRITE_FNS);   // 판이 맞기 전에는 쓰기를 보내지 않는다
+  if (blocked) return Promise.reject(new Error(blocked));
   if (WRITE_FNS.indexOf(fn) >= 0) args.push(S.key);
   if (typeof google !== 'undefined' && google.script && google.script.run) {
     return new Promise((res, rej) => {
@@ -225,17 +482,27 @@ const won = n => (n || n === 0) ? Number(n).toLocaleString('ko-KR') + '원' : '�
 const pct = p => (p === null || p === undefined) ? '—' : Number(p).toFixed(1) + '%';
 
 /* ───────────────────────────────────────────────────────────────
-   내비게이션
+   내비게이션 — 영역(모드) → 탭
    ─────────────────────────────────────────────────────────────── */
 document.getElementById('nav').addEventListener('click', e => {
+  const zone = e.target.closest('.zone');
+  if (zone) return goZone(zone.dataset.zone);
+  const item = e.target.closest('.item');
+  if (item) go(item.dataset.tab);
+});
+document.getElementById('subtabs').addEventListener('click', e => {
   const item = e.target.closest('.item');
   if (item) go(item.dataset.tab);
 });
 function go(tab) {
-  S.tab = tab;
-  document.querySelectorAll('#nav .item').forEach(el =>
-    el.classList.toggle('on', el.dataset.tab === tab));
+  S.tab = normalizeTab_(tab);
   render();
+}
+/** 영역을 누르면 그 영역의 첫 화면으로 — 모드 전환은 탭을 고르는 일과 같다(셀러픽 3모드와 같이). */
+function goZone(key) {
+  const z = zoneMeta_(key);
+  const first = z ? (z.tabs || []).filter(t => t.nav !== false)[0] : null;
+  if (first) go(first.key);
 }
 function openSheet() {
   // 서버가 넘긴 현재 스프레드시트 URL — 사본 시트에서 시험할 때 사본이 열린다(하드코딩 금지)
@@ -244,74 +511,472 @@ function openSheet() {
 }
 
 /* ───────────────────────────────────────────────────────────────
-   화면 렌더
+   화면 렌더 — 모든 화면 위에 영역 머리(zoneHead_)를 붙인다.
    ─────────────────────────────────────────────────────────────── */
+function versionBanner_() {
+  const g = S.versionGate;
+  if (!g || !g.locked) return '';
+  return `<div class="card" id="write-lock" style="border-color:#fecaca;background:#fef2f2;margin-bottom:10px;font-size:12.5px">
+    <b>🔒 쓰기 잠금</b> ${esc(g.reason)}<div class="muted" style="margin-top:4px">${esc(g.recovery)}</div></div>`;
+}
 async function render() {
   const main = document.getElementById('main');
+  S.tab = normalizeTab_(S.tab);
+  renderNav();
   try {
-    if (S.tab === 'home') main.innerHTML = scrHome();
-    else if (S.tab === 'board') main.innerHTML = scrBoard();
-    else if (S.tab === 'card') main.innerHTML = scrCard();
-    else if (S.tab === 'alerts') main.innerHTML = scrAlerts();
-    else if (S.tab === 'money') main.innerHTML = scrMoney();
-    else if (S.tab === 'new') main.innerHTML = scrNew();
-    else if (S.tab === 'settings') main.innerHTML = scrSettings();
+    let body;
+    if (S.tab === 'home') body = scrHome();
+    else if (S.tab === 'orders') { await loadOrders(); body = scrOrders(); }
+    else if (S.tab === 'order') body = scrOrderCard();
+    else if (S.tab === 'board') body = scrBoard();
+    else if (S.tab === 'card') body = scrCard();
+    else if (S.tab === 'alerts') body = scrAlerts();
+    else if (S.tab === 'restock') body = scrRestock();
+    else if (S.tab === 'money') body = scrMoney();
+    else if (S.tab === 'new') body = scrNew();
+    else if (S.tab === 'settings') body = scrSettings();
+    else body = scrHome();
+    main.innerHTML = versionBanner_() + zoneHead_() + body;
   } catch (err) {
     main.innerHTML = '<div class="empty">화면 오류: ' + esc(err.message) + '</div>';
   }
 }
 
-/* ── 1. 홈 ─────────────────────────────────────────────────── */
-function scrHome() {
-  const h = S.home;
-  if (!h) return '<div class="empty">불러오는 중…</div>';
-  const k = h.kpi;
-  const r = h.real || { exists: false, reason: '서버(GAS)가 실제 주문 매출을 아직 내려주지 않습니다 — 시트 앱스 스크립트 재배포가 필요합니다.' };
+/* ── 0. 주문 워크벤치 (OrderWorkmate.gs) ───────────────────────
+   워크메이트 「주문관리」 화면의 우리 시트판. 읽기 + 입력 칸 일부 쓰기만 한다.
+   ─────────────────────────────────────────────────────────── */
+async function loadOrders(force) {
+  if (S.orders && !force) return S.orders;
+  S.orders = await call('apiOrderWorkbench', S.of);
+  S.orderRefs = orderRefs_(S.orders && S.orders.rows);
+  return S.orders;
+}
+async function reloadOrders() {
+  S.orders = null; S.orderSel = {};
+  try { await loadOrders(); } catch (e) { toast(e.message); }
+  render();
+}
+function setOrderTab(k) { S.of.tab = k; S.of.flag = 'all'; reloadOrders(); }
+function setOrderFlag(f) { S.of.flag = f; S.of.tab = 'all'; reloadOrders(); }
+function setOrderMarket(v) { S.of.market = v; reloadOrders(); }
+function applyOrderFilter() {
+  const g = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+  S.of.from = g('oFrom'); S.of.to = g('oTo'); S.of.q = g('oQ'); S.of.market = g('oMarket');
+  reloadOrders();
+}
+function orderRefused_(title, e) {
+  S.verify = { title: title, tone: 'alert', d: { count: 0, note: e.message }, lines: [] };
+  toast(e.message);
+}
+function orderEdit(row, field, val) {
+  const patch = {}; patch[field] = val;
+  // 같은 화면의 편집은 한 줄로 세운다 — 앞 저장 뒤 목록을 다시 읽어 새 버전으로 다음 저장을 보낸다.
+  // 서버가 거부하면 그대로 보여 주고 끝낸다(자동 재시도 없음).
+  S.orderChain = (S.orderChain || Promise.resolve()).then(() => {
+    const lock = writeBlocked_(S.versionGate, 'apiOrderSetFields', WRITE_FNS);   // 판 잠금이 먼저
+    if (lock) { orderRefused_('쓰기 잠금', new Error(lock)); return reloadOrders(); }
+    const ref = S.orderRefs[row];
+    if (!ref) { orderRefused_('저장 거부', new Error('주문 확인값이 없습니다 — 새로고침한 뒤 다시 저장하세요')); return reloadOrders(); }
+    return call('apiOrderSetFields', ref, patch)
+      .then(r => { S.verify = writeVerify_(r, '저장 결과'); toast(writeResult_(r).label); return reloadOrders(); })
+      .catch(e => { orderRefused_('저장 거부', e); return reloadOrders(); });
+  });
+  return S.orderChain;
+}
+function toggleOrderSel(row, on) { S.orderSel[row] = !!on; }
+function orderBulkApply() {
+  const rows = Object.keys(S.orderSel).filter(k => S.orderSel[k]).map(Number);
+  if (!rows.length) return toast('주문을 먼저 선택하세요');
+  const f = document.getElementById('oBulkField').value;
+  const v = (document.getElementById('oBulkValue').value || '').trim();
+  if (!v) return toast('넣을 값을 입력하세요');
+  const patch = {}; patch[f] = v;
+  const lock = writeBlocked_(S.versionGate, 'apiOrderBulkApply', WRITE_FNS);
+  if (lock) { orderRefused_('쓰기 잠금', new Error(lock)); return render(); }
+  const refs = rows.map(r => S.orderRefs[r]);
+  if (refs.some(x => !x)) return toast('주문 확인값이 없습니다 — 새로고침한 뒤 다시 선택하세요');
+  call('apiOrderBulkApply', refs, patch)
+    .then(r => {
+      S.verify = writeVerify_(r, '일괄적용 결과');
+      toast(writeResult_(r).label + ' · 적용 ' + r.applied.length + '건' + (r.failed.length ? ' · 실패 ' + r.failed.length + '건' : ''));
+      return reloadOrders();
+    })
+    .catch(e => toast(e.message));
+}
+function verifyCustoms() {
+  call('apiCustomsVerify', S.of).then(d => {
+    S.verify = { title: '통관부호 조회', d: d, lines: (d.items || []).map(i => i.orderNo + ' · ' + i.state + (i.note ? ' (' + i.note + ')' : '')) };
+    render();
+  }).catch(e => toast(e.message));
+}
+function matchSourcing() {
+  call('apiSourcingMatch', S.of).then(d => {
+    S.verify = { title: '소싱 매칭', d: d, lines: (d.items || []).map(i => i.orderNo + ' · ' + i.state + (i.missing.length ? ' · 빠짐: ' + i.missing.join(',') : '')) };
+    render();
+  }).catch(e => toast(e.message));
+}
+function closeVerify() { S.verify = null; render(); }
+function downloadCsv() {
+  call('apiOrderExportCsv', S.of).then(csv => {
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '주문_' + new Date().toISOString().slice(0, 10) + '.csv';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }).catch(e => toast(e.message));
+}
+function openOrderCard(row) { S.orderRow = row; S.orderDetail = null; S.tab = 'order'; render(); }
+function toggleColumns() {
+  call('apiOrderColumnSettings').then(d => { S.cols = d; render(); }).catch(e => toast(e.message));
+}
+function saveColumns() {
+  const order = S.cols.all.map(c => c.key);
+  const hidden = S.cols.all.filter(c => {
+    const el = document.getElementById('col-' + c.key);
+    return el && !el.checked;
+  }).map(c => c.key);
+  if (!hidden.length) return toast('모든 열을 끄면 표가 비어 버립니다 — 한 열은 남기세요');
+  call('apiOrderColumnSettingsSave', order, hidden)
+    .then(() => { S.cols = null; toast('컬럼 설정을 저장했습니다'); return reloadOrders(); })
+    .catch(e => toast(e.message));
+}
+function orderCell_(_o, c) {
+  const o = _o;
+  const v = o[c.key];
+  if (c.kind === 'link') {
+    return v ? `<a class="btn" style="padding:2px 6px;font-size:11px" href="${esc(v)}" target="_blank" rel="noopener">열기</a>` : '<span class="muted">없음</span>';
+  }
+  if (c.key === 'name') return `<span style="cursor:pointer" onclick="openOrderCard(${o._row})">${esc(v)}</span>`;
+  if (c.key === 'flags') return (o.flags || []).map(f => `<span class="badge ${f === '역마진' ? 't-stop' : 't-warn'}">${esc(f)}</span>`).join(' ');
+  if (c.key === 'margin' || c.key === 'settle' || c.key === 'krwCost' || c.key === 'shipFee' || c.key === 'etcCost') {
+    return v === null || v === undefined ? '<span class="muted">미확인</span>' : won(v);
+  }
+  if (c.key === 'customsState') {
+    const tone = v === '형식일치' ? 't-ok' : (v === '없음' ? 't-muted' : 't-stop');
+    return `<span class="badge ${tone}">${esc(v || '—')}</span>`;
+  }
+  return esc(v === null || v === undefined || v === '' ? '—' : v);
+}
+function orderEditCell_(o, c) {
+  const v = o[c.key] === null || o[c.key] === undefined ? '' : o[c.key];
+  if (c.key === 'currency') {
+    return `<select onchange="orderEdit(${o._row},'currency',this.value)">${
+      ['', 'USD', 'JPY', 'CNY', 'EUR', 'KRW'].map(x => `<option value="${x}"${String(v) === x ? ' selected' : ''}>${x || '—'}</option>`).join('')
+    }</select>`;
+  }
+  return `<input value="${esc(v)}" style="width:100%;min-width:70px" onchange="orderEdit(${o._row},'${c.key}',this.value)">`;
+}
+function scrOrdersBody_(o) {
+  const d = S.orders;
+  if (!d) return '<div class="empty">불러오는 중…</div>';
+  if (d.exists === false) return `<div class="card muted">${esc(d.reason || '주문 탭을 읽지 못했습니다.')}</div>`;
+  const t = d.totals || {};
+  const tabs = (d.tabs || []).map(x => `<span class="chip ${S.of.tab === x.key ? 'on' : ''}" onclick="setOrderTab('${x.key}')">${esc(x.label)} ${x.count}</span>`).join('');
   return `
-  <h2>오늘의 상태 <span class="muted">${esc(h.stamp)} 기준</span></h2>
-  <div class="kpis">
-    <div class="kpi"><div class="k">등록 행</div><div class="v">${k.total}</div></div>
-    <div class="kpi"><div class="k">판매중</div><div class="v">${k.live}</div></div>
-    <div class="kpi alert"><div class="k">🔴 긴급</div><div class="v">${k.urgent}</div></div>
-    <div class="kpi warnc"><div class="k">🟠 경고</div><div class="v">${k.warn}</div></div>
-    <div class="kpi"><div class="k">🟡 주의</div><div class="v">${k.watch}</div></div>
-    <div class="kpi"><div class="k">📦 품절</div><div class="v">${k.outOfStock}</div></div>
+  <h2>🧾 주문 워크벤치 <span class="muted">${esc(d.stamp || '')} · ${d.total}건</span></h2>
+  <div class="row" style="margin-bottom:8px">
+    <span class="chip ${S.of.flag === 'all' && S.of.tab === 'all' ? 'on' : ''}" onclick="setOrderTab('all')">전체 ${d.counts.all}</span>
+    <span class="chip ${S.of.flag === 'normal' ? 'on' : ''}" onclick="setOrderFlag('normal')">정상 ${d.counts.normal}</span>
+    <span class="chip ${S.of.flag === 'claim' ? 'on' : ''}" onclick="setOrderFlag('claim')">클레임 ${d.counts.claim}</span>
   </div>
-
-  <h2 style="margin-top:18px">💰 실제 주문 매출 <span class="muted">${esc(r.tab || '주문 탭')} 기준 · 취소 제외</span></h2>
-  ${r.exists === false ? `<div class="card muted">${esc(r.reason || '주문 탭을 읽지 못했습니다.')}</div>` : `
-  <div class="kpis">
-    <div class="kpi"><div class="k">유효 주문</div><div class="v">${r.orders || 0}<span style="font-size:13px">건</span></div></div>
-    <div class="kpi"><div class="k">실 매출(고객 결제)</div><div class="v" style="font-size:18px">${won(r.sales)}</div></div>
-    <div class="kpi"><div class="k">플랫폼 정산액</div><div class="v" style="font-size:18px">${won(r.settled)}</div></div>
-    <div class="kpi"><div class="k">실 순이익</div><div class="v" style="font-size:18px">${profitText(r)}</div></div>
+  <div class="row" style="margin-bottom:8px">${tabs}</div>
+  <div class="card" style="margin-bottom:10px">
+    <div class="row" style="align-items:end">
+      <label class="muted">조회기간<br><input type="date" id="oFrom" value="${esc(S.of.from)}"></label>
+      <label class="muted">~<br><input type="date" id="oTo" value="${esc(S.of.to)}"></label>
+      <label class="muted">마켓<br><input id="oMarket" value="${esc(S.of.market)}" placeholder="예: 스마트스토어" style="width:120px"></label>
+      <label class="muted">검색어<br><input id="oQ" value="${esc(S.of.q)}" placeholder="주문번호·상품명·수취인 (콤마 다중)" style="width:220px"></label>
+      <button class="btn primary" onclick="applyOrderFilter()">적용</button>
+      <button class="btn" onclick="toggleColumns()">컬럼설정</button>
+      <button class="btn" onclick="downloadCsv()">CSV 내려받기</button>
+      <button class="btn" onclick="verifyCustoms()">통관부호 조회</button>
+      <button class="btn" onclick="matchSourcing()">소싱 매칭</button>
+    </div>
+    <div class="row" style="margin-top:8px;align-items:end">
+      <label class="muted">일괄적용 항목<br><select id="oBulkField">
+        <option value="carrier">택배사</option><option value="tracking">송장번호</option>
+        <option value="sourceMarket">구매처</option><option value="memo">비고(덧붙임)</option>
+      </select></label>
+      <label class="muted">값<br><input id="oBulkValue" placeholder="선택한 주문에 넣을 값" style="width:200px"></label>
+      <button class="btn" onclick="orderBulkApply()">선택 주문에 적용</button>
+      <span class="muted">진행상태·원가·통화는 일괄적용 대상이 아닙니다(행마다 근거가 다름)</span>
+    </div>
   </div>
-  ${r.costUnknown ? `<div class="muted" style="margin-top:6px">⚠️ 매입원가 미확인 ${r.costUnknown}건 — 그 건은 순이익에 넣지 않았습니다(0원으로 더하면 이익이 부풀려집니다).</div>` : ''}
-  ${r.cancelled ? `<div class="muted" style="margin-top:4px">취소·환불 ${r.cancelled}건은 매출 합계에서 뺐습니다.</div>` : ''}`}
-
-  <h2 style="margin-top:18px">사업자</h2>
+  ${S.verify ? `<div class="card" style="margin-bottom:10px;border-color:#c7d2fe">
+    <b>${esc(S.verify.title)}</b> ${S.verify.tone ? `<span class="badge ${WRITE_TONE_CLASS[S.verify.tone] || 't-muted'}">${S.verify.tone === 'ok' || S.verify.tone === 'muted' ? '바뀐 칸' : '확인 필요'}</span>` : ''} <span class="muted">${S.verify.d.count}${S.verify.tone ? '칸' : '건'}</span>
+    <button class="btn ghost" style="float:right" onclick="closeVerify()">닫기</button>
+    <div class="muted" style="margin-top:4px">${esc(S.verify.d.note || '')}</div>
+    <div style="margin-top:6px;max-height:220px;overflow:auto;font-size:12px">
+      ${S.verify.lines.map(x => `<div>${esc(x)}</div>`).join('') || '<span class="muted">해당 없음</span>'}
+    </div></div>` : ''}
+  ${S.cols ? `<div class="card" style="margin-bottom:10px">
+    <b>컬럼 설정</b> <span class="muted">체크한 열만 표에 나아갑니다 · 시트(문서)에 저장됩니다</span>
+    <button class="btn primary" style="float:right" onclick="saveColumns()">저장</button>
+    <div class="row" style="margin-top:8px;max-height:260px;overflow:auto">
+      ${S.cols.all.map(c => `<label style="font-size:12px;min-width:150px"><input type="checkbox" id="col-${c.key}" ${S.cols.saved.hidden && S.cols.saved.hidden.indexOf(c.key) >= 0 ? '' : (S.cols.saved.order && S.cols.saved.order.length ? 'checked' : (S.cols.defaultVisible.indexOf(c.key) >= 0 ? 'checked' : ''))}> ${esc(c.label)}</label>`).join('')}
+    </div></div>` : ''}
+  <div style="overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px">
+  <table style="border-collapse:collapse;font-size:12px;min-width:${Math.max(900, (d.columns || []).length * 110)}px">
+    <thead><tr style="background:#f8fafc;text-align:left">
+      <th style="padding:6px">선택</th>
+      ${(d.columns || []).map(c => `<th style="padding:6px;white-space:nowrap">${esc(c.label)}</th>`).join('')}
+    </tr></thead>
+    <tbody>
+      ${(d.rows || []).map(o => `<tr style="border-top:1px solid var(--line)">
+        <td style="padding:4px 6px"><input type="checkbox" onchange="toggleOrderSel(${o._row}, this.checked)"></td>
+        ${(d.columns || []).map(c => `<td style="padding:4px 6px">${
+          ['carrier', 'tracking', 'customsNo', 'sourceMarket', 'orderId', 'foreignCost', 'krwCost', 'currency'].indexOf(c.key) >= 0
+            ? orderEditCell_(o, c) : orderCell_(o, c)}</td>`).join('')}
+      </tr>`).join('')}
+    </tbody>
+  </table></div>
+  <div class="row muted" style="margin-top:8px">
+    <span>${d.count}건 조회 (전체 ${d.total}건)</span>
+    <span>결제 ${won(t.sales)}</span>
+    <span>수수료 ${won(t.fee)}</span>
+    <span>정산 ${won(t.settled)}</span>
+    <span>마진 ${won(t.margin)}${t.marginUnknown ? ' (미확인 ' + t.marginUnknown + '건 제외)' : ''}</span>
+  </div>
+  <div class="card muted" style="margin-top:10px;font-size:12px">
+    ${(d.notes || []).map(x => esc(x)).join('<br>')}
+  </div>`;
+}
+function scrOrders() {
+  return scrOrdersBody_();
+}
+function scrOrderCard() {
+  const row = S.orderRow;
+  if (!row) return '<div class="empty">주문을 먼저 고르세요.</div>';
+  if (!S.orderDetail) {
+    const ref = S.orderRefs[row];
+    if (!ref) { toast('주문 확인값이 없습니다 — 주문 목록에서 다시 여세요'); go('orders'); return '<div class="empty">주문 목록으로 돌아갑니다…</div>'; }
+    call('apiOrderDetail', ref).then(d => { S.orderDetail = d; render(); }).catch(e => toast(e.message));
+    return '<div class="empty">불러오는 중…</div>';
+  }
+  const o = S.orderDetail.order;
+  const d = S.orderDetail;
+  return `
+  <button class="btn ghost" onclick="go('orders')" style="margin-bottom:10px">← 주문 목록</button>
+  <h2>${esc(o.name)} <span class="muted">${esc(o.orderNo)} · ${esc(o.market)}</span></h2>
   <div class="row">
-    ${h.byEntity.map(e => `
-      <div class="card" style="flex:1;min-width:260px">
-        <div class="muted">${esc(e.entity)}</div>
-        <div style="font-size:20px;font-weight:800;margin:4px 0">${esc(e.label)}</div>
-        <div class="kv"><span>실제 주문 · 실 매출</span><b>${e.realOrders || 0}건 · ${won(e.realSales)}</b></div>
-        <div class="kv"><span>실 순이익(원가 확인분)</span><b>${profitText({ orders: e.realOrders, net: e.realNet, costUnknown: e.realCostUnknown })}</b></div>
-        <div class="kv"><span>등록 / 판매중</span><b>${e.rows} / ${e.live}</b></div>
-        <div class="kv"><span>포폴 1건당 마진율</span><b>${pct(e.marginRate)}</b>
-          ${e.marginRate < 40 ? '<span class="badge t-warn">40% 미달</span>' : '<span class="badge t-ok">기준 충족</span>'}</div>
-        <div class="kv"><span>40% 미달 판매중</span><b>${e.netUnder40}건</b></div>
-        <div class="kv muted" style="font-size:11.5px"><span>참고 · 포트폴리오 1건당 합계</span></div>
-        <div class="kv"><span>· 세무소명 합</span><b>${won(e.tax)}</b></div>
-        <div class="kv"><span>· 예상 부가세 합</span><b>${won(e.vat)}</b></div>
-        <button class="btn" style="margin-top:8px" onclick="setEntity('${esc(e.entity)}')">이 사업자 상품 보기 →</button>
-      </div>`).join('')}
-  </div>
+    <div class="card" style="flex:2;min-width:320px">
+      ${d.writable.map(w => `<div class="kv"><span>${esc(w.label)}</span><b>${esc(o[w.key] === undefined || o[w.key] === null ? '' : o[w.key])}</b></div>`).join('')}
+      <div class="muted" style="margin-top:8px">${esc(d.note)}</div>
+    </div>
+    <div class="card" style="flex:1;min-width:260px">
+      <b>메시지 문구</b>
+      <div class="muted" style="margin:6px 0">보내지는 않습니다 — 복사해 쓰세요.</div>
+      ${d.templates.map(t => `<div style="margin-bottom:8px"><button class="btn" onclick="previewMsg(${o._row},'${t.key}')">${esc(t.label)}</button></div>`).join('')}
+      <div id="msgbox" class="muted" style="white-space:pre-wrap;font-size:12px;margin-top:8px"></div>
+    </div>
+  </div>`;
+}
+function previewMsg(row, key) {
+  // 상세가 준 그 주문의 {row, id} 로만 문구를 만든다 — 행이 밀리면 서버가 거부한다(다른 고객 문구 방지)
+  const o = S.orderDetail && S.orderDetail.order;
+  if (!o || o._row !== row || !o._id) return toast('주문 확인값이 없습니다 — 새로고침한 뒤 다시 여세요');
+  call('apiRenderMessage', { row: o._row, id: o._id }, key).then(r => {
+    const el = document.getElementById('msgbox');
+    if (el) {
+      el.textContent = r.text + (r.missing.length ? '\n\n[빈 값] ' + r.missing.join(', ') : '');
+    }
+  }).catch(e => toast(e.message));
+}
 
-  <h2 style="margin-top:18px">지금 손봐야 할 것 <span class="muted">긴급 → 경고 순</span></h2>
-  ${(h.alerts || []).length ? `<div class="plist">${h.alerts.map(miniAlert).join('')}</div>`
-    : '<div class="card muted">긴급·경고가 없습니다.</div>'}
-  `;
+/* ── 1. 홈 — 📊 마켓분석 대시보드 (워크메이트 「마켓분석」 화면 흡수, 2026-11-27) ──
+   위에서부터 ①기간·사업자 필터 ②KPI 8장 ③마켓별 분석 ④구매처별 비중 ⑤상위 상품 TOP
+   ⑥바로가기 ⑦경보 요약 ⑧사업자 카드. 판정(마진·경보)은 시트가 하고 화면은 읽기만 한다.
+   ─────────────────────────────────────────────────────────────────────────── */
+function pctOr(x) { return (x === null || x === undefined) ? '—' : pct(x * 100); }
+
+function homeChip(on, label, fn) {
+  return `<span class="chip ${on ? 'on' : ''}" onclick="${fn}">${label}</span>`;
+}
+
+function homeFilters(a) {
+  const af = S.af || {};
+  const period = (a && a.period) || {};
+  return `
+  <div class="card" style="margin-bottom:12px;padding:12px 14px">
+    <div class="frow" style="margin-bottom:7px">
+      <span class="flab">사업자</span>
+      ${homeChip(!af.entity, '전체', "setHomeEntity('')")}
+      ${homeChip(af.entity === '에스엔엠글로벌', '루메픽', "setHomeEntity('에스엔엠글로벌')")}
+      ${homeChip(af.entity === '후쿠오카후야', '후야', "setHomeEntity('후쿠오카후야')")}
+      <span class="muted" style="margin-left:auto">${esc(period.label || '전체 기간')} 기준</span>
+    </div>
+    <div class="frow">
+      <span class="flab">기간</span>
+      ${homeChip(af.preset === 'all', '전체', "setHomePreset('all')")}
+      ${homeChip(af.preset === '7', '7일', "setHomePreset('7')")}
+      ${homeChip(af.preset === '30', '30일', "setHomePreset('30')")}
+      ${homeChip(af.preset === '90', '90일', "setHomePreset('90')")}
+      ${homeChip(af.preset === '6m', '6개월', "setHomePreset('6m')")}
+      ${homeChip(af.preset === '1y', '1년', "setHomePreset('1y')")}
+      <input type="date" id="hFrom" value="${esc(af.from || '')}" style="width:auto;max-width:146px;padding:6px 8px">
+      <span class="muted">~</span>
+      <input type="date" id="hTo" value="${esc(af.to || '')}" style="width:auto;max-width:146px;padding:6px 8px">
+      <button class="btn" onclick="applyHomeRange()">적용</button>
+    </div>
+  </div>`;
+}
+
+function homeKpiCards(t, a) {
+  const netTone = (t.net || 0) < 0 ? '#b91c1c' : '#166534';
+  return `
+  <div class="kpis rich">
+    <div class="kpi"><div class="k">총주문</div>
+      <div class="v">${t.orders}<span class="u">건</span></div>
+      <div class="sub">정상 ${t.normal} · 취소 ${t.cancel} · 반품 ${t.ret} · 교환 ${t.exch}</div></div>
+    <div class="kpi"><div class="k">정상주문</div>
+      <div class="v">${t.normal}<span class="u">건</span></div>
+      <div class="sub">취소율 ${pctOr(t.cancelRate)} · 반품율 ${pctOr(t.returnRate)}</div></div>
+    <div class="kpi"><div class="k">총결제액 <span class="u">고객 결제</span></div>
+      <div class="v money">${won(t.salesAll)}</div>
+      <div class="sub">정상 주문 결제 ${won(t.sales)}</div></div>
+    <div class="kpi"><div class="k">정산예정금액 <span class="u">매출</span></div>
+      <div class="v money">${won(t.settled)}</div>
+      <div class="sub">${t.settlePending
+        ? '정산 미확정 ' + t.settlePending + '건 · 확정분 ' + won(t.settledConfirmed)
+        : '정산 확정분 ' + won(t.settledConfirmed)}</div></div>
+    <div class="kpi"><div class="k">마켓수수료</div>
+      <div class="v money">${won(t.fee)}</div>
+      <div class="sub">평균 요율 ${pctOr(t.feeRate)} · 총결제−정산</div></div>
+    <div class="kpi"><div class="k">총 매입원가</div>
+      <div class="v money">${won(t.cost)}</div>
+      <div class="sub">물품+배대지+기타 · ${t.costUnknown ? '<b style="color:#b45309">원가 미확인 ' + t.costUnknown + '건</b>' : '전건 확인'}</div></div>
+    <div class="kpi"><div class="k">실현 순마진</div>
+      <div class="v money" style="color:${netTone}">${won(t.net)}</div>
+      <div class="sub">실매출 대비 ${pctOr(t.marginRateReal)} · 전체매출 대비 ${pctOr(t.marginRateAll)}</div></div>
+    <div class="kpi"><div class="k">평균 주문액</div>
+      <div class="v money">${won(t.avgOrder)}</div>
+      <div class="sub">정상주문 ${t.normal}건 기준</div></div>
+  </div>
+  ${(a.notes || []).length ? `<div class="note" style="margin-top:10px">
+    ${a.notes.map(n => '· ' + esc(n)).join('<br>')}</div>` : ''}`;
+}
+
+function homeMarkets(a) {
+  const rows = a.markets || [];
+  const max = rows.reduce((m, x) => Math.max(m, x.settled || 0), 0) || 1;
+  return `
+  <div class="card" style="margin-top:14px;overflow-x:auto">
+    <h2>📊 마켓별 분석 <span class="muted">정상·취소·반품·교환 포함 · 매출·실매출은 정산예정금액</span></h2>
+    ${rows.length ? `
+    <table style="min-width:820px">
+      <thead><tr><th>마켓</th><th class="n">총주문</th><th class="n">정상</th>
+        <th class="n">매출(정산)</th><th class="n">실매출(원가확인)</th><th class="n">마진</th>
+        <th class="n">마진율</th><th class="n">수수료(요율)</th>
+        <th class="n">취소율</th><th class="n">반품율</th><th class="n">교환율</th></tr></thead>
+      <tbody>${rows.map(m => `<tr>
+        <td><b>${esc(m.label)}</b></td>
+        <td class="n">${m.orders}</td>
+        <td class="n">${m.normal}</td>
+        <td class="n">${won(m.settled)}
+          <div class="mbar"><i style="width:${Math.max(2, Math.round((m.settled / max) * 100))}%"></i></div></td>
+        <td class="n">${m.realSales ? won(m.realSales) : '—'}</td>
+        <td class="n" style="color:${(m.net || 0) < 0 ? '#b91c1c' : 'inherit'}">${m.marginRate === null ? '—' : won(m.net)}</td>
+        <td class="n"><b>${pctOr(m.marginRate)}</b></td>
+        <td class="n">${won(m.fee)} <span class="muted">${pctOr(m.feeRate)}</span></td>
+        <td class="n" style="color:${(m.cancelRate || 0) > 0 ? '#b91c1c' : 'inherit'}">${pctOr(m.cancelRate)}</td>
+        <td class="n" style="color:${(m.returnRate || 0) > 0 ? '#b91c1c' : 'inherit'}">${pctOr(m.returnRate)}</td>
+        <td class="n">${pctOr(m.exchangeRate)}</td>
+      </tr>`).join('')}
+      <tr style="background:#fafafa"><td><b>전체</b></td>
+        <td class="n"><b>${a.totals.orders}</b></td><td class="n"><b>${a.totals.normal}</b></td>
+        <td class="n"><b>${won(a.totals.settled)}</b></td><td class="n"><b>${won(a.totals.realSales)}</b></td>
+        <td class="n"><b>${won(a.totals.net)}</b></td><td class="n"><b>${pctOr(a.totals.marginRateReal)}</b></td>
+        <td class="n">${won(a.totals.fee)} <span class="muted">${pctOr(a.totals.feeRate)}</span></td>
+        <td class="n">${pctOr(a.totals.cancelRate)}</td><td class="n">${pctOr(a.totals.returnRate)}</td>
+        <td class="n">${pctOr(a.totals.exchangeRate)}</td></tr>
+      </tbody></table>` : '<div class="muted">조건에 맞는 주문이 없습니다.</div>'}
+  </div>`;
+}
+
+function homeSources(a) {
+  const rows = a.sources || [];
+  return `
+  <div class="card" style="margin-top:14px">
+    <h2>🛒 구매처별 매출·마진 비중 <span class="muted">해외구매처 기준 · 정상 주문</span></h2>
+    ${rows.length ? rows.map(s => `
+      <div style="margin-top:10px">
+        <div style="display:flex;gap:8px;align-items:baseline;font-size:12.5px">
+          <b style="min-width:96px">${esc(s.label)}</b>
+          <span>${won(s.sales)}</span>
+          <span class="muted">비중 ${pctOr(s.share)} · ${s.orders}건</span>
+          <span style="margin-left:auto">마진 <b>${s.marginRate === null ? '—' : won(s.net)}</b> <span class="muted">${pctOr(s.marginRate)}</span></span>
+        </div>
+        <div class="mbar" style="height:8px"><i class="g" style="width:${Math.max(1, Math.round((s.share || 0) * 100))}%"></i></div>
+      </div>`).join('') : '<div class="muted">구매처가 적힌 주문이 없습니다 — 주문 탭의 「해외구매처」 칸을 채우면 여기에 나뉩니다.</div>'}
+  </div>`;
+}
+
+function homeProducts(a) {
+  const basis = S.topBasis === 'sales' ? 'sales' : 'orders';
+  const rows = (a.products && a.products[basis === 'sales' ? 'bySales' : 'byOrders']) || [];
+  return `
+  <div class="card" style="margin-top:14px;overflow-x:auto">
+    <h2>🏆 상위 상품 TOP <span class="muted">정상 주문 기준</span>
+      <span style="float:right;font-weight:400">
+        ${homeChip(basis === 'orders', '주문수', "setTopBasis('orders')")}
+        ${homeChip(basis === 'sales', '매출', "setTopBasis('sales')")}
+      </span></h2>
+    ${rows.length ? `
+    <table style="min-width:640px">
+      <thead><tr><th style="width:44px">순위</th><th>상품명</th><th class="n">주문수</th>
+        <th class="n">매출</th><th class="n">실매출</th><th class="n">마진</th><th class="n">마진율</th></tr></thead>
+      <tbody>${rows.map((p, i) => `<tr>
+        <td class="n">${i + 1}</td>
+        <td style="max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name)}</td>
+        <td class="n">${p.orders}</td>
+        <td class="n">${won(p.sales)}</td>
+        <td class="n">${p.realSales ? won(p.realSales) : '—'}</td>
+        <td class="n" style="color:${(p.net || 0) < 0 ? '#b91c1c' : 'inherit'}">${p.marginRate === null ? '—' : won(p.net)}</td>
+        <td class="n"><b>${pctOr(p.marginRate)}</b></td>
+      </tr>`).join('')}</tbody></table>` : '<div class="muted">조건에 맞는 주문이 없습니다.</div>'}
+  </div>`;
+}
+
+/**
+ * 홈 맨 위의 「3영역 현황」 띠 — 셀러픽 3모드를 폰 첫 화면에서 한 번에 읽는다.
+ * 숫자는 서버(`apiHome().zones`)가 이미 센 값이고, 화면은 세 칸으로 나눠 보여 줄 뿐이다.
+ * 칸을 누르면 그 영역으로 간다(모드 전환).
+ */
+function zoneStrip_(zs) {
+  if (!zs) return '';
+  const s = zs.source || {}, m = zs.semi || {}, f = zs.fulfil || {};
+  const semiHot = (m.urgent || 0) + (m.warn || 0);
+  const sourceHot = (s.paused || 0) + (s.outOfStock || 0);
+  const cell = (key, k, v, sub, cls) => `<div class="zc ${cls || ''}" onclick="goZone('${key}')">
+    <div class="k">${esc(k)}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
+  return `<div class="zcards">
+    ${cell('source', '🛒 소싱& · 무엇을 팔까', '판매중 ' + (s.live || 0) + '건',
+      '판매중지 ' + (s.paused || 0) + ' · 품절 ' + (s.outOfStock || 0)
+      + (s.lowStock ? ' · 재고부족 ' + s.lowStock : ''), sourceHot ? '' : 'calm')}
+    ${cell('semi', '📦 반자동 · 상품·경보', '손볼 것 ' + semiHot + '건',
+      '긴급 ' + (m.urgent || 0) + ' · 경고 ' + (m.warn || 0)
+      + ' · 40% 미달 판매중 ' + (m.under40 || 0), semiHot ? 'hot' : 'calm')}
+    ${cell('fulfil', '💰 배대지·정산', '주문 ' + (f.orders || 0) + '건',
+      f.exists === false ? '주문 장부를 읽지 못했습니다'
+        : '클레임 ' + (f.claims || 0) + ' · 정산 미확정 ' + (f.settlePending || 0)
+          + ' · 순마진 ' + won(f.net), '')}
+  </div>
+  <div class="muted" style="font-size:10.5px;margin:-6px 0 12px 2px">
+    소싱&·반자동은 <b>지금 상태</b>(판매중지·경보단계), 배대지·정산은 <b>아래에서 고른 기간</b> 기준입니다.
+  </div>`;
+}
+
+function homeShortcuts() {
+  return `
+  <div class="row" style="margin-top:14px">
+    <button class="btn" onclick="go('board')">📦 상품 보드</button>
+    <button class="btn" onclick="go('orders')">🧾 주문 워크벤치</button>
+    <button class="btn" onclick="go('money')">💰 매출·정산</button>
+    <button class="btn" onclick="go('alerts')">🚨 경보함</button>
+    <button class="btn" onclick="go('restock')">📦 재입고</button>
+    <button class="btn" onclick="openSheet()">시트 열기</button>
+  </div>`;
 }
 
 /** 순이익 표시 — 원가가 일부 미확인이면 확인분만 보이고, 몇 건이 빠졌는지 함께 적는다. */
@@ -337,6 +1002,116 @@ function miniAlert(a) {
   </div>`;
 }
 
+function scrHome() {
+  const h = S.home;
+  if (!h) return '<div class="empty">불러오는 중…</div>';
+  const k = h.kpi || {};
+  const r = h.real || {};
+  const a = h.analysis || null;
+  const ok = !!(a && a.exists && a.totals);
+  return `
+  <h2>📊 마켓분석 <span class="muted">${esc(h.stamp)} 기준 · 주문 장부 실데이터</span></h2>
+  ${zoneStrip_(h.zones)}
+  ${homeFilters(a)}
+  ${ok ? homeKpiCards(a.totals, a) : `<div class="card" style="border-color:#fde68a;background:#fffbeb;font-size:12.5px">
+    <b>주문 장부를 읽지 못했습니다.</b>
+    <div style="margin-top:4px">${esc((a && a.reason) || '시트의 「주문처리_및_부가세소명」 탭을 확인해 주세요.')}
+    ${r.exists ? ' (매출 요약: ' + won(r.sales) + ')' : ''}</div></div>`}
+  ${ok ? homeMarkets(a) : ''}
+  ${ok ? homeSources(a) : ''}
+  ${ok ? homeProducts(a) : ''}
+  ${ok ? homeCostMissing(a) : ''}
+  ${homeShortcuts()}
+
+  <h2 style="margin-top:20px">🚨 경보 요약 <span class="muted">판정은 시트 수식</span></h2>
+  <div class="kpis">
+    <div class="kpi"><div class="k">등록 행</div><div class="v">${k.total || 0}</div>
+      <div class="sub">판매중 ${k.live || 0}</div></div>
+    <div class="kpi alert"><div class="k">🔴 긴급</div><div class="v">${k.urgent || 0}</div>
+      <div class="sub">즉시 확인</div></div>
+    <div class="kpi warnc"><div class="k">🟠 경고</div><div class="v">${k.warn || 0}</div>
+      <div class="sub">재고·원가</div></div>
+    <div class="kpi"><div class="k">🟡 주의</div><div class="v">${k.watch || 0}</div>
+      <div class="sub">마진 흐름</div></div>
+    <div class="kpi"><div class="k">📦 품절</div><div class="v">${k.outOfStock || 0}</div>
+      <div class="sub">재고부족 ${k.lowStock || 0}</div></div>
+  </div>
+
+  <h2 style="margin-top:18px">지금 손봐야 할 것 <span class="muted">긴급 → 경고 순</span></h2>
+  ${(h.alerts || []).length ? `<div class="plist">${h.alerts.map(miniAlert).join('')}</div>`
+    : '<div class="card muted">긴급·경고가 없습니다.</div>'}
+
+  <h2 style="margin-top:18px">🏢 사업자</h2>
+  <div class="row">
+    ${(h.byEntity || []).map(e => `
+      <div class="card" style="flex:1;min-width:260px">
+        <div class="muted">${esc(e.entity)}</div>
+        <div style="font-size:20px;font-weight:800;margin:4px 0">${esc(e.label)}</div>
+        <div class="kv"><span>실제 주문 · 실 매출</span><b>${e.realOrders || 0}건 · ${won(e.realSales)}</b></div>
+        <div class="kv"><span>실 순이익(원가 확인분)</span><b>${profitText({ orders: e.realOrders, net: e.realNet, costUnknown: e.realCostUnknown })}</b></div>
+        <div class="kv"><span>등록 / 판매중</span><b>${e.rows} / ${e.live}</b></div>
+        <div class="kv"><span>포폴 1건당 마진율</span><b>${pct(e.marginRate)}</b>
+          ${e.marginRate < 40 ? '<span class="badge t-warn">40% 미달</span>' : '<span class="badge t-ok">기준 충족</span>'}</div>
+        <div class="kv"><span>40% 미달 판매중</span><b>${e.netUnder40}건</b></div>
+        <div class="kv muted" style="font-size:11.5px"><span>참고 · 포트폴리오 1건당 합계</span></div>
+        <div class="kv"><span>· 세무소명 합</span><b>${won(e.tax)}</b></div>
+        <div class="kv"><span>· 예상 부가세 합</span><b>${won(e.vat)}</b></div>
+        <button class="btn" style="margin-top:8px" onclick="setEntity('${esc(e.entity)}')">이 사업자 상품 보기 →</button>
+      </div>`).join('')}
+  </div>`;
+}
+/* ── 1-b. 매입가 미입력 (Q5, 워크메이트 SCR-75) — 마켓분석 안, 읽기 전용 ─────────── */
+function homeCostMissing(a) {
+  const c = a.costCheck;
+  if (!c) return '';                                   // 재배포 전 서버 — 영역을 그리지 않는다
+  const cm = S.cm || {};
+  const chip = (st, text) => `<button class="btn${cm.open && cm.state === st ? ' primary' : ''}" data-cm-state="${st}"
+    onclick="openCostMissing('${st}', 0)">${esc(text)}</button>`;
+  return `<div class="card" style="margin-top:12px" id="cost-missing">
+    <b>⚠️ 매입가 미입력</b> <span class="muted">배송완료·구매확정 대상 · 읽기 전용 · 원가·마진을 만들지 않음</span>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+      ${chip('all', '전체 ' + (c.missing + c.zero + (c.formulaZero || 0) + c.invalid))}${chip('missing', '미입력 ' + c.missing)}${chip('zero', '0원 입력 ' + c.zero)}${c.formulaZero === undefined ? '' : chip('formula_zero', '수식 0 ' + c.formulaZero)}${chip('invalid', '값 오류 ' + c.invalid)}
+    </div>
+    <div class="muted" style="font-size:11.5px;margin-top:6px">대상 전(매입 진행 중일 수 있음) ${c.beforeScope}건 · 취소·반품·교환 ${c.claims}건은 세지 않습니다.</div>
+    ${cm.open ? costMissingTable_(cm) : ''}
+  </div>`;
+}
+function costMissingTable_(cm) {
+  if (cm.loading) return '<div class="muted" style="margin-top:8px">불러오는 중…</div>';
+  const v = costMissingView_(cm.data);
+  if (v.error) return `<div class="card" style="margin-top:8px;border-color:#fecaca" id="cost-missing-error"><b>목록을 읽지 못했습니다</b>
+    <div style="margin-top:4px;font-size:12.5px">${esc(v.error)}</div></div>`;
+  if (v.empty) return `<div class="muted" style="margin-top:8px" id="cost-missing-empty">${esc(v.empty)}</div>`;
+  const tone = { missing: 't-warn', zero: 't-watch', formula_zero: 't-muted', invalid: 't-stop' };
+  const end = v.offset + v.rows.length;
+  return `<div style="overflow-x:auto;margin-top:8px"><table id="cost-missing-table" style="white-space:nowrap;font-size:12px"><thead><tr>
+      <th>상태</th><th>칸·사유</th><th>결제일</th><th>구매확정일</th><th>사업자·마켓</th><th>주문번호</th><th>상품·옵션</th>
+      <th>단계</th><th>정산예정</th><th>구매처·오더넘버</th><th>외화</th><th>원화(카드)</th><th>배대지배송비</th><th>행</th></tr></thead>
+    <tbody>${v.rows.map(r => `<tr data-cm-row="${r.row}">
+      <td><span class="badge ${tone[r.state] || 't-muted'}">${esc(r.label)}</span></td>
+      <td>${esc(r.field)} · ${esc(r.reason)}</td><td>${esc(r.date)}</td><td>${esc(r.confirmedAt || '—')}</td>
+      <td>${esc(r.entity)} · ${esc(r.market)}</td><td>${esc(r.orderNo)}</td><td>${esc(r.name)}${r.option ? ' · ' + esc(r.option) : ''}</td>
+      <td>${esc(r.stage)}</td><td>${won(r.settled)}</td><td>${esc(r.source || '—')}${r.orderId ? ' · ' + esc(r.orderId) : ''}</td>
+      <td>${r.foreign === null ? '—' : esc(r.currency) + ' ' + esc(r.foreign)}</td><td>${won(r.krwCard)}</td><td>${won(r.shipFee)}</td>
+      <td>${r.row}</td></tr>`).join('')}</tbody></table></div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+      <button class="btn" id="cost-missing-prev" ${v.offset <= 0 ? 'disabled' : ''} onclick="openCostMissing('${cm.state}', ${Math.max(0, v.offset - v.limit)})">이전</button>
+      <span class="muted" id="cost-missing-range">${v.offset + 1}–${end} / ${v.total}건</span>
+      <button class="btn" id="cost-missing-next" ${end >= v.total ? 'disabled' : ''} onclick="openCostMissing('${cm.state}', ${end})">다음</button>
+    </div>`;
+}
+async function openCostMissing(state, offset) {
+  const limit = (S.cm && S.cm.limit) || 20;
+  S.cm = { open: true, state: state, offset: offset, limit: limit, loading: true };
+  render();
+  let data;
+  try { data = await call('apiCostMissing', Object.assign({}, S.af, { state: state, offset: offset, limit: limit })); }
+  catch (e) { data = { ok: false, error: e.message }; }
+  if (!S.cm || S.cm.state !== state || S.cm.offset !== offset) return;   // 그사이 다른 조건을 눌렀다
+  S.cm.loading = false; S.cm.data = data;
+  render();
+}
+
 /* ── 2. 상품 보드 ───────────────────────────────────────────── */
 function scrBoard() {
   const b = S.board;
@@ -349,11 +1124,17 @@ function scrBoard() {
     <input type="text" id="q" placeholder="상품명 · 상품번호 · 그룹ID · 소싱처 검색"
       value="${esc(f.text)}" style="max-width:280px"
       oninput="onSearch(this.value)">
-    ${chip('entity', '', '전체')}${chip('entity', '에스엔엠글로벌', '루메픽')}${chip('entity', '후쿠오카후야', '후야')}
-    <span style="width:8px"></span>
-    ${chip('alert', '', '경보 전체')}${chip('alert', '긴급', '🔴 긴급')}${chip('alert', '경고', '🟠 경고')}${chip('alert', '주의', '🟡 주의')}
-    <span style="width:8px"></span>
-    <span class="chip ${f.under40 ? 'on' : ''}" onclick="toggleUnder40()">40% 미달만</span>
+    <div class="frow"><span class="flab">사업자</span>
+      ${chip('entity', '', '전체')}${chip('entity', '에스엔엠글로벌', '루메픽')}${chip('entity', '후쿠오카후야', '후야')}</div>
+    <div class="frow"><span class="flab">마켓</span>
+      ${chip('marketKey', '', '전체')}${chip('marketKey', '스스', '스스')}${chip('marketKey', '쿠팡', '쿠팡')}${chip('marketKey', '11번가', '11번가')}${chip('marketKey', 'G마켓', 'G마켓')}${chip('marketKey', '옥션', '옥션')}</div>
+    <div class="frow"><span class="flab">소싱국가</span>
+      ${chip('country', '', '전체')}${chip('country', '미국', '🇺🇸 미국')}${chip('country', '일본', '🇯🇵 일본')}${chip('country', '유럽', '🇪🇺 유럽')}${chip('country', '기타', '기타')}</div>
+    <div class="frow"><span class="flab">판매상태</span>
+      ${chip('status', '', '전체')}${chip('status', '판매중', '판매중')}${chip('status', '판매중지', '판매중지')}${chip('status', '삭제', '삭제')}${chip('stock', '품절', '품절(재고)')}</div>
+    <div class="frow"><span class="flab">경보</span>
+      ${chip('alert', '', '전체')}${chip('alert', '긴급', '🔴 긴급')}${chip('alert', '경고', '🟠 경고')}${chip('alert', '주의', '🟡 주의')}
+      <span class="chip ${f.under40 ? 'on' : ''}" onclick="toggleUnder40()">40% 미달만</span></div>
     <span class="muted" style="margin-left:auto">${b.total}건</span>
   </div>
   ${b.rows.length ? `<div class="plist">${b.rows.map(pcard).join('')}</div>`
@@ -361,22 +1142,30 @@ function scrBoard() {
   `;
 }
 
+/* 왼쪽 정사각형 사진 + 오른쪽 정보 — 네이버 쇼핑 검색 결과처럼 한 줄씩 읽힌다 */
 function pcard(r) {
+  const thumb = r.thumb
+    ? `<img src="${esc(r.thumb)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`
+    : '';
+  const where = [r.market, r.entityLabel, r.country].filter(Boolean).join(' · ');
   return `
-  <div class="pcard" onclick="openCard(${r.row})">
-    <div class="meta">
-      <span class="badge t-${r.statusTone}">${esc(r.status)}</span>
-      <span class="badge t-${r.alertTone}">${esc(r.alert || '경보없음')}</span>
-      <span>${esc(r.market)}</span><span>·</span><span>${esc(r.entityLabel)}</span>
+  <div class="pcard withthumb" onclick="openCard(${r.row})">
+    <div class="thumb">${thumb}<span class="ph">🖼️</span></div>
+    <div class="body">
+      <div class="meta">
+        <span class="badge t-${r.statusTone}">${esc(r.status)}</span>
+        <span class="badge t-${r.alertTone}">${esc(r.alert || '경보없음')}</span>
+        <span>${esc(where)}</span>
+      </div>
+      <div class="nm">${esc(r.name)}</div>
+      <div class="muted">${esc(r.pid)} ${r.groupId ? '· ' + esc(r.groupId) : ''} ${r.options ? '· 옵션 ' + r.options : ''}</div>
+      <div class="nums">
+        <span class="price">${esc(r.saleText)}</span>
+        <span class="rate" style="color:${rateColor(r.ratePct)}">${esc(r.rateText)}</span>
+      </div>
+      <div class="bar"><i style="width:${Math.max(0, Math.min(100, (r.ratePct || 0) * 100))}%;background:${rateColor(r.ratePct)}"></i><b></b></div>
+      ${r.reason ? `<div class="muted" style="margin-top:6px">${esc(r.reason)}</div>` : ''}
     </div>
-    <div class="nm">${esc(r.name)}</div>
-    <div class="muted">${esc(r.pid)} ${r.groupId ? '· ' + esc(r.groupId) : ''} ${r.options ? '· 옵션 ' + r.options : ''}</div>
-    <div class="nums">
-      <span class="price">${esc(r.saleText)}</span>
-      <span class="rate" style="color:${rateColor(r.ratePct)}">${esc(r.rateText)}</span>
-    </div>
-    <div class="bar"><i style="width:${Math.max(0, Math.min(100, (r.ratePct || 0) * 100))}%;background:${rateColor(r.ratePct)}"></i><b></b></div>
-    ${r.reason ? `<div class="muted" style="margin-top:6px">${esc(r.reason)}</div>` : ''}
   </div>`;
 }
 function rateColor(p) {
@@ -394,14 +1183,20 @@ function scrCard() {
   return `
   <button class="btn ghost" onclick="go('board')" style="margin-bottom:10px">← 목록</button>
   <div class="hero">
-    <div class="meta" style="display:flex;gap:6px;flex-wrap:wrap">
-      <span class="badge t-${tone(c['경보단계'])}">${esc(c['경보단계'] || '경보없음')}</span>
-      <span class="badge" style="background:rgba(255,255,255,.15);color:#fff">${esc(c['판매상태'])}</span>
-      <span class="badge" style="background:rgba(255,255,255,.15);color:#fff">${esc(c['마켓'])}</span>
+    <div style="display:flex;gap:12px;align-items:flex-start">
+      ${c.thumb ? `<img src="${esc(c.thumb)}" alt="" loading="lazy" style="flex:0 0 88px;width:88px;height:88px;border-radius:12px;object-fit:cover;background:rgba(255,255,255,.12)">` : ''}
+      <div style="flex:1;min-width:0">
+        <div class="meta" style="display:flex;gap:6px;flex-wrap:wrap">
+          <span class="badge t-${tone(c['경보단계'])}">${esc(c['경보단계'] || '경보없음')}</span>
+          <span class="badge" style="background:rgba(255,255,255,.15);color:#fff">${esc(c['판매상태'])}</span>
+          <span class="badge" style="background:rgba(255,255,255,.15);color:#fff">${esc(c['마켓'])}</span>
+        </div>
+        <div class="t" style="margin-top:8px">${esc(c['상품명'])}</div>
+        <div class="s">${esc(c['사업자'])} · ${esc(c['상품번호'])} ${c['그룹ID'] ? '· 그룹 ' + esc(c['그룹ID']) : ''}
+          ${c['등록일'] ? '· 등록 ' + esc(c['등록일']) : ''}
+          ${c['소싱국가'] ? ' · ' + esc(c['소싱국가']) : ''}${c['소싱처'] ? ' / ' + esc(c['소싱처']) : ''}</div>
+      </div>
     </div>
-    <div class="t" style="margin-top:8px">${esc(c['상품명'])}</div>
-    <div class="s">${esc(c['사업자'])} · ${esc(c['상품번호'])} ${c['그룹ID'] ? '· 그룹 ' + esc(c['그룹ID']) : ''}
-      ${c['등록일'] ? '· 등록 ' + esc(c['등록일']) : ''}</div>
     <div class="money3">
       <div><div class="k">판매가</div><div class="v">${won(m.sale)}</div></div>
       <div><div class="k">총원가</div><div class="v">${won(m.cost)}</div></div>
@@ -495,7 +1290,78 @@ function scrAlerts() {
   </div>`;
 }
 
-/* ── 5. 돈 — 위: 실제 주문 매출(팔린 돈) / 아래: 등록 상품 1건당 구조(참고용) ── */
+/* ── 5. 재입고 · 재판매 (SOP 103) ────────────────────────────── */
+function scrRestock() {
+  const r = S.restock;
+  if (!r) return '<div class="empty">불러오는 중…</div>';
+  const c = r.counts || {};
+  const rows = r.items || [];
+  return `
+  <h2>재입고 · 자동 재판매 <span class="muted">재고 ${r.minQty}개 이상 · 정상가 재확인 · 마진 ${r.floorPct}% 이상</span></h2>
+  <div class="kpis">
+    <div class="kpi"><div class="k">재입고 후보</div><div class="v">${c.total || 0}</div></div>
+    <div class="kpi"><div class="k">✅ 재판매 가능</div><div class="v" style="color:#166534">${c.ready || 0}</div></div>
+    <div class="kpi alert"><div class="k">✕ 차단(마진 미달)</div><div class="v">${c.blocked || 0}</div></div>
+    <div class="kpi warnc"><div class="k">? 미확인</div><div class="v">${c.unverified || 0}</div></div>
+  </div>
+  ${(r.warnings || []).length ? `<div class="card" style="margin-top:10px;border-color:#fde68a;background:#fffbeb;font-size:12px">${r.warnings.map(esc).join('<br>')}</div>` : ''}
+  ${S.restockWrite ? `<div class="card" style="margin-top:10px;font-size:12px"><span class="badge ${WRITE_TONE_CLASS[S.restockWrite.tone] || 't-muted'}">${esc(S.restockWrite.label)}</span>
+    <div style="margin-top:6px">${S.restockWrite.lines.map(esc).join('<br>') || '<span class="muted">바뀐 칸 없음</span>'}</div></div>` : ''}
+  <div class="card" style="margin-top:12px;overflow-x:auto">
+    <table><thead><tr><th>게이트</th><th>상품</th><th>마켓</th><th>재고</th><th>수량</th>
+      <th>정상가</th><th>마진</th><th>필요 판가</th><th>확인</th><th></th></tr></thead>
+      <tbody>${rows.map(restockRow).join('') || '<tr><td colspan="10" class="muted">판매중지 + 품절/재고부족 상품이 없습니다.</td></tr>'}</tbody></table>
+    <div class="muted" style="margin-top:8px;line-height:1.7">
+      판정은 감지 실행기(파이썬)가 소싱처 <b>정상가</b>·수량·마진으로 내립니다. 이 화면은 그 기록을 읽어
+      버튼을 잠그고, 누를 때 서버가 <b>다시 계산</b>해 ${r.floorPct}% 미달이면 거부합니다.
+      복구는 <b>시트 판매상태만</b> 바꿉니다 — 마켓은 셀러오피스에서 직접 바꿔야 합니다.
+      기록 유효시간 ${r.maxNoteAgeHours}시간.
+    </div>
+  </div>`;
+}
+
+function restockRow(i) {
+  const tone = i.gate === 'PASS' ? 'ok' : (i.gate === 'BLOCK' ? 'urgent' : 'watch');
+  const label = i.gate === 'PASS' ? '재판매 가능' : (i.gate === 'BLOCK' ? '차단' : (i.gate === 'WAITING' ? '회복 전' : '미확인'));
+  return `<tr>
+    <td><span class="badge t-${tone}">${esc(label)}</span></td>
+    <td><div style="font-weight:700">${esc(i.name)}</div>
+      <div class="muted">${esc(i.pid)} · ${esc(i.entityLabel)}</div>
+      ${(i.reasons || []).length ? `<div class="muted" style="max-width:420px">${esc(i.reasons[0])}</div>` : ''}</td>
+    <td>${esc(i.market)}</td>
+    <td>${esc(i.stock)}</td>
+    <td class="n">${i.qty === null ? '—' : i.qty}</td>
+    <td class="n">${i.listPrice === null ? '—' : Number(i.listPrice).toLocaleString('ko-KR') + ' ' + esc(i.currency)}</td>
+    <td class="n" style="color:${i.marginPct === null ? '#9ca3af' : (i.marginPct < 20 ? '#dc2626' : '#16a34a')}">${i.marginPct === null ? '—' : i.marginPct + '%'}</td>
+    <td class="n">${i.requiredPrice ? won(i.requiredPrice) : '—'}</td>
+    <td class="muted">${esc(i.noteAt || '—')}</td>
+    <td>${i.resumeAllowed
+      ? `<button class="btn primary" onclick="resumeRestock(${i.row})">판매중 복구</button>`
+      : `<button class="btn" disabled style="opacity:.5;cursor:not-allowed">복구 불가</button>`}</td>
+  </tr>`;
+}
+
+async function resumeRestock(row) {
+  if (!confirm('이 상품을 판매중으로 복구할까요?\n(시트 판매상태만 바뀝니다 — 마켓은 셀러오피스에서 직접)')) return;
+  // 행번호가 아니라 목록이 준 확인값(상품번호·사업자·버전)으로 보낸다. 거부되면 보여 주고 끝(자동 재시도 없음).
+  const item = ((S.restock && S.restock.items) || []).find(i => i.row === row);
+  try {
+    const lock = writeBlocked_(S.versionGate, 'apiRestockResume', WRITE_FNS);   // 판 잠금이 먼저
+    if (lock) throw new Error(lock);
+    if (!item || !item._ref) throw new Error('상품 확인값이 없습니다 — 새로고침한 뒤 다시 복구하세요');
+    const r = await call('apiRestockResume', item._ref);
+    const w = writeResult_(r);
+    toast(w.label + ' · 마진 ' + r.marginPct + '% · 재고 ' + r.qty);
+    S.restockWrite = w;
+  } catch (e) {
+    S.restockWrite = { label: '저장 거부', tone: 'alert', ok: false, count: 0, lines: [e.message] };
+    toast(e.message);
+  }
+  try { S.restock = await call('apiRestock'); } catch (e) { toast(e.message); }
+  render();
+}
+
+/* ── 6. 돈 — 위: 실제 주문 매출(팔린 돈) / 아래: 등록 상품 1건당 구조(참고용) ── */
 function scrMoney() {
   const m = S.money;
   if (!m) return '<div class="empty">불러오는 중…</div>';
@@ -533,6 +1399,9 @@ function scrMoney() {
   const colors = { '미달(<20%)': '#dc2626', '20~40%': '#f59e0b', '40~60%': '#16a34a', '60%+': '#065f46', '계산불가': '#d1d5db' };
   return `
   <h2>💰 실제 주문 매출 · 순이익 <span class="muted">${esc(r.tab || '주문 탭')} 기준 — 팔린 돈</span></h2>
+  <div class="row" style="margin-bottom:10px">
+    <button class="btn primary" onclick="go('home')">📊 마켓분석 대시보드 (마켓·구매처별·상위 상품) →</button>
+  </div>
   ${r.exists === false ? `<div class="card muted">${esc(r.reason || '주문 탭을 읽지 못했습니다.')}</div>` : `
   <div class="kpis">
     <div class="kpi"><div class="k">유효 주문</div><div class="v">${rt.orders || 0}<span style="font-size:13px">건</span></div></div>
@@ -555,7 +1424,7 @@ function scrMoney() {
         <td class="n">${rt.taxUnknown === rt.orders ? '—' : won(rt.vat)}</td></tr>` : ''}</tbody></table>
     <div class="muted" style="margin-top:8px">실 매출 = 고객 결제액(총결제액). 정산액 = 플랫폼 정산액. 실 순이익 = 정산 − 매입원가.
       ${rt.costUnknown ? `<b> 매입원가 미확인 ${rt.costUnknown}건은 0원으로 더하지 않았습니다</b>(0원으로 더하면 이익이 부풀려집니다) — 주문 탭의 매입비용 칸을 채우면 바로 반영됩니다.` : ''}
-      ${r.cancelled && r.cancelled.orders ? ` 취소·환불 ${r.cancelled.orders}건은 합계에서 제외했습니다.` : ''}</div>
+      ${r.cancelled && r.cancelled.orders ? ` 취소·반품·교환 ${r.cancelled.orders}건은 합계에서 제외했습니다.` : ''}</div>
   </div>
   ${(r.recent || []).length ? `
   <div class="card" style="margin-top:12px">
@@ -601,7 +1470,7 @@ function scrMoney() {
   </div>`;
 }
 
-/* ── 6. 신규 등록 ──────────────────────────────────────────── */
+/* ── 7. 신규 등록 ──────────────────────────────────────────── */
 let newOptions = [{ name: '', composition: '', localCost: '', sourceUrl: '' }];
 function scrNew() {
   const markets = (S.home && S.home.markets) || [];
@@ -695,6 +1564,7 @@ async function saveNew() {
       <div class="kv"><span>세무소명 매출</span><b>${won(c['세무소명 매출(수수료)'])}</b></div>
       <div class="kv"><span>옵션_소싱맵</span><b>${(r.optionRows || []).length}행</b></div>
       <div class="muted" style="margin-top:8px">${esc(r.warning)}</div>
+      ${(() => { const w = writeResult_(r); return `<div style="margin-top:8px;font-size:12px"><span class="badge ${WRITE_TONE_CLASS[w.tone] || 't-muted'}">${esc(w.label)}</span> ${w.lines.filter(x => x.indexOf('⚠') !== 0).map(esc).join('<br>')}</div>`; })()}
       <button class="btn" style="margin-top:8px" onclick="openCard(${r.row})">카드 열기 →</button>
     </div>`;
     toast('저장했습니다');
@@ -704,7 +1574,23 @@ async function saveNew() {
   }
 }
 
-/* ── 7. 설정 ───────────────────────────────────────────────── */
+/* ── 8. 설정 ───────────────────────────────────────────────── */
+/** 설정 > 영역 계약 — 어느 탭이 셀러픽의 어느 모드·정본 시트·게이트에 붙어 있는지 한 표로. */
+function zoneContractTable_() {
+  const zs = zonesArr_();
+  const full = !!(S.zones && S.zones.zones);
+  return `<table style="font-size:12px"><thead><tr><th>영역</th><th>이 화면 탭</th><th>정본 시트</th>
+      <th>게이트</th><th>쓰기</th></tr></thead><tbody>
+    ${zs.map(z => (z.tabs || []).filter(t => t.nav !== false).map((t, i) => `<tr>
+      <td>${i === 0 ? `<b>${esc(z.name)}</b><div class="muted" style="font-size:10.5px">${esc(z.tagline || '')}</div>` : ''}</td>
+      <td>${esc(t.icon || '')} ${esc(t.label)}</td>
+      <td class="muted">${esc((t.sheets || []).join(' · ') || '—')}</td>
+      <td class="muted">${esc((t.gates || []).join(' · ') || '—')}</td>
+      <td>${t.mode === 'write' ? '<span class="badge t-warn">쓰기</span>' : '<span class="badge t-muted">읽기</span>'}</td>
+    </tr>`).join('')).join('')}
+  </tbody></table>
+  ${full ? '' : '<div class="muted" style="margin-top:6px">⚠️ 서버 계약(apiZones)을 읽지 못해 기본 목록으로 그렸습니다 — 앱스 스크립트 재배포가 필요합니다.</div>'} `;
+}
 function scrSettings() {
   const s = S.settings;
   if (!s) return '<div class="empty">불러오는 중…</div>';
@@ -729,6 +1615,14 @@ function scrSettings() {
     <table><tbody>${(s.thresholds || []).map(r => `<tr>${r.map((c, i) => `<td class="${i ? 'n' : ''}">${esc(c)}</td>`).join('')}</tr>`).join('') || '<tr><td class="muted">기준표를 읽지 못했습니다.</td></tr>'}</tbody></table>
   </div>
   <div class="card" style="margin-top:12px">
+    <h2>🧭 영역 계약 <span class="muted">셀러픽 3모드 ↔ 이 화면 · 정본 문서 GAS_WEBAPP_PLAN.md</span></h2>
+    ${zoneContractTable_()}
+    <div class="muted" style="margin-top:8px;line-height:1.7">
+      표는 서버 계약(Zones.gs · apiZones)이 내려 준 그대로다 — 화면이 탭·정본·게이트를 만들지 않는다.
+      「쓰기」인 탭만 시트를 고치고, 그 쓰기는 SOP 105 가드(SheetGuard.gs)를 지난다.
+    </div>
+  </div>
+  <div class="card" style="margin-top:12px">
     <h2>🧭 이 화면이 지키는 경계</h2>
     <div class="muted" style="line-height:1.8">
       · 판정(마진·경보)은 시트 수식이 합니다. 화면은 읽어서 보여 주기만 합니다.<br>
@@ -750,6 +1644,49 @@ function onSearch(v) {
 function setFilter(k, v) { S.filter[k] = v; loadBoard(); }
 function toggleUnder40() { S.filter.under40 = !S.filter.under40; loadBoard(); }
 function setEntity(e) { S.filter.entity = e; go('board'); loadBoard(); }
+
+/* ── 홈 마켓분석 — 기간·사업자 필터 · 상위 상품 기준 ─────────────────────── */
+function setHomeEntity(e) { S.af.entity = e; loadHome(); }
+
+function setHomePreset(p) {
+  const today = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  S.af.preset = p;
+  if (p === 'all') { S.af.from = ''; S.af.to = ''; }
+  else if (p === '6m' || p === '1y') {
+    const d = new Date(today);
+    if (p === '6m') d.setMonth(d.getMonth() - 6); else d.setFullYear(d.getFullYear() - 1);
+    S.af.from = iso(d); S.af.to = iso(today);
+  } else {
+    const d = new Date(today);
+    d.setDate(d.getDate() - (Number(p) - 1));
+    S.af.from = iso(d); S.af.to = iso(today);
+  }
+  loadHome();
+}
+
+function applyHomeRange() {
+  const g = id => { const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+  let from = g('hFrom'), to = g('hTo');
+  if (from && to && from > to) { const t = from; from = to; to = t; }   // 뒤집어 넣어도 바로잡는다
+  S.af.from = from; S.af.to = to; S.af.preset = 'custom';
+  loadHome();
+}
+
+function setTopBasis(b) { S.topBasis = b === 'sales' ? 'sales' : 'orders'; render(); }
+
+/** 홈 필터가 바뀔 때 — apiHome 한 번으로 KPI·마켓별·구매처별·상위 상품을 모두 다시 받는다. */
+async function loadHome() {
+  S.cm = null;   // 필터가 바뀌면 매입가 미입력 목록도 다시 연다(옛 조건의 목록을 남기지 않는다)
+  try {
+    S.home = await call('apiHome', S.af);
+    if (S.home && S.home.stamp) document.getElementById('stamp').textContent = S.home.stamp;
+    if (S.tab === 'home') render();
+  } catch (e) {
+    toast(e.message);
+  }
+}
 
 async function loadBoard() {
   S.board = await call('apiBoard', S.filter);
@@ -791,14 +1728,19 @@ async function loadTimeline(card) {
 async function refresh() {
   if (!S.key) { showKeyGate_(); return; }
   try {
-    const [home, alerts, money, settings, who] = await Promise.all([
-      call('apiHome'), call('apiAlerts'), call('apiMoney'), call('apiSettings'), call('apiSession')
+    // 영역 계약(Zones.gs)은 없어도 화면이 서야 한다 — 구 백엔드면 ZONE_FALLBACK 으로 그린다.
+    // 판 게이트를 먼저 정한다 — 결과가 나오기 전·실패해도 쓰기는 잠긴 채로 둔다(writeBlocked_)
+    S.versionGate = await call('apiVersion').then(r => versionGate_(r), e => versionGate_(null, e));
+    const [zones, home, alerts, money, settings, who, restock] = await Promise.all([
+      call('apiZones').catch(() => null),
+      call('apiHome', S.af), call('apiAlerts'), call('apiMoney'), call('apiSettings'), call('apiSession'),
+      call('apiRestock')
     ]);
-    S.home = home; S.alerts = alerts; S.money = money; S.settings = settings; S.who = who;
-    document.getElementById('stamp').textContent = home.stamp;
-    const n = (home.kpi.urgent || 0) + (home.kpi.warn || 0);
-    const b = document.getElementById('nav-alerts');
-    if (n) { b.style.display = ''; b.textContent = n; } else { b.style.display = 'none'; }
+    S.zones = zones; S.home = home; S.alerts = alerts; S.money = money; S.settings = settings; S.who = who;
+    S.restock = restock;
+    S.tab = normalizeTab_(S.tab);
+    const stampEl = document.getElementById('stamp');
+    if (stampEl && home.stamp) stampEl.textContent = home.stamp;
     if (!who.allowed) {
       document.getElementById('main').innerHTML =
         `<div class="card" style="border-color:#fecaca"><b>접근 권한이 없습니다</b>
