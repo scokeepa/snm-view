@@ -164,7 +164,7 @@
       margin-top:5px}
     /* ── 주문 요약 카드(핵심 정보) ── */
     .ocard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:11px 12px;
-      margin-bottom:10px;cursor:pointer}
+      margin-bottom:10px;cursor:pointer;min-width:0;overflow:hidden}
     .ocard:hover{border-color:#c7d2fe}
     .ocard.on{border-color:#93b4fd;box-shadow:0 2px 10px rgba(29,78,216,.08)}
     .ocard .top{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
@@ -232,7 +232,7 @@
       .zcards{display:flex;overflow-x:auto;gap:8px;-webkit-overflow-scrolling:touch}
       .zc{flex:0 0 200px}
       .zhead .zr{margin-left:0}
-      .plist{grid-template-columns:1fr}
+      .plist{grid-template-columns:minmax(0,1fr)}
       .grid2,.grid3{grid-template-columns:1fr}
       /* 상품 카드의 돈 6칸 — 폰에서는 2열로 좁혀 한 화면에 다 들어오게 */
       .money3{grid-template-columns:1fr 1fr}
@@ -1003,7 +1003,7 @@ function scrOrdersBody_(o) {
     </div></div>` : ''}
   ${view === 'full' ? orderFullTable_(d)
     : (isPhone_()
-      ? `<div class="plist" style="grid-template-columns:1fr">${(d.rows || []).map(orderCard_).join('') || '<div class="empty">조건에 맞는 주문이 없습니다.</div>'}</div>`
+      ? `<div class="plist" style="grid-template-columns:minmax(0,1fr)">${(d.rows || []).map(orderCard_).join('') || '<div class="empty">조건에 맞는 주문이 없습니다.</div>'}</div>`
       : `<table class="ocore"><thead><tr>
           <th style="width:26px">선택</th><th>상태</th><th>마켓</th><th>상품</th><th>수취인 · 주문번호</th>
           <th style="text-align:right">결제 · 정산 · 마진</th><th>발송</th><th>송장</th><th>메모</th>
