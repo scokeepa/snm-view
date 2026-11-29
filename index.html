@@ -286,6 +286,26 @@
     @media (max-width:350px){
       #nav .zone{font-size:9px}
     }
+    /* ── 실시간 알림 바 (신규주문·클레임) — 화면 위에 붙어 다닌다 ──
+       기본은 진짜 급한 색(빨강), 알림이 0건이 아니면서 클레임이 없을 때만 파랑. */
+    #alertbar{flex:0 0 auto}
+    .ab{background:linear-gradient(90deg,#7f1d1d,#b91c1c);color:#fff;padding:8px 12px;
+      display:flex;flex-direction:column;gap:6px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+    .ab.calm{background:linear-gradient(90deg,#1e3a8a,#1d4ed8)}
+    .ab-main{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+    .ab-main b{font-size:14px;font-weight:800;letter-spacing:-.2px}
+    .ab-chip{background:rgba(255,255,255,.16);border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:700}
+    .ab-chip.hot{background:#fff;color:#991b1b}
+    .ab-btn{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:8px;padding:5px 9px;
+      font-size:11.5px;cursor:pointer;font-weight:600}
+    .ab-btn:hover{background:rgba(255,255,255,.32)}
+    .ab-grow{flex:1}
+    .ab-items{display:flex;flex-direction:column;gap:3px}
+    .ab-item{display:flex;align-items:center;gap:7px;font-size:11.5px;background:rgba(0,0,0,.16);
+      border-radius:8px;padding:4px 8px;cursor:pointer;min-width:0}
+    .ab-item:hover{background:rgba(0,0,0,.28)}
+    .ab-item .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .ab-meta{font-size:10.5px;opacity:.82}
   </style>
 </head>
 <body>
@@ -297,6 +317,10 @@
   <button onclick="refresh()">↻ 새로고침</button>
   <button onclick="openSheet()">시트 열기</button>
 </div>
+
+<!-- 실시간 신규주문·클레임 알림 바 — 30~60초마다 Alerts.gs apiOrderAlerts 를 조용히 확인한다.
+     0건과 '못 읽었음'을 구분하므로, 서버가 안 읽히면 비어 있을 뿐 거짓 0건을 말하지 않는다. -->
+<div id="alertbar"></div>
 
 <div id="shell">
   <!-- 영역(셀러픽 3모드 + 공통)과 그 영역의 탭은 Zones.gs(apiZones) 계약을 받아 그린다 -->
@@ -332,6 +356,7 @@ const S = {
   zones: null,            // Zones.gs 계약(셀러픽 3모드 ↔ 탭) — apiZones() 응답
   zone: '',               // 지금 서 있는 영역 키
   who: null,
+  orderAlerts: null,       // 신규주문·클레임 알림(Alerts.gs apiOrderAlerts) — 상단 배너가 그린다
   thumbIdx: null          // 상품명 → 썸네일 색인(상품 보드 응답에서 만든다) — 보드를 다시 받으면 비운다
 };
 
@@ -1746,10 +1771,11 @@ function scrRestock() {
   const c = r.counts || {};
   const rows = r.items || [];
   return `
-  <h2>재입고 · 자동 재판매 <span class="muted">재고 ${r.minQty}개 이상 · 정상가 재확인 · 마진 ${r.floorPct}% 이상</span></h2>
+  <h2>재입고 · 자동 재판매 <span class="muted">재고 ${r.minQty}개 이상 · 정상가 재확인 · 판매가 순마진 ${r.relistMinPct || 30}~40%(목표 ${r.relistTargetPct || 35}%)</span></h2>
   <div class="kpis">
     <div class="kpi"><div class="k">재입고 후보</div><div class="v">${c.total || 0}</div></div>
     <div class="kpi"><div class="k">✅ 재판매 가능</div><div class="v" style="color:#166534">${c.ready || 0}</div></div>
+    <div class="kpi"><div class="k">✎ 재판가 산출</div><div class="v" style="color:#b45309">${c.repriced || 0}</div></div>
     <div class="kpi alert"><div class="k">✕ 차단(마진 미달)</div><div class="v">${c.blocked || 0}</div></div>
     <div class="kpi warnc"><div class="k">? 미확인</div><div class="v">${c.unverified || 0}</div></div>
   </div>
@@ -1758,20 +1784,20 @@ function scrRestock() {
     <div style="margin-top:6px">${S.restockWrite.lines.map(esc).join('<br>') || '<span class="muted">바뀐 칸 없음</span>'}</div></div>` : ''}
   <div class="card" style="margin-top:12px;overflow-x:auto">
     <table><thead><tr><th>게이트</th><th>상품</th><th>마켓</th><th>재고</th><th>수량</th>
-      <th>정상가</th><th>마진</th><th>필요 판가</th><th>확인</th><th></th></tr></thead>
-      <tbody>${rows.map(restockRow).join('') || '<tr><td colspan="10" class="muted">판매중지 + 품절/재고부족 상품이 없습니다.</td></tr>'}</tbody></table>
+      <th>정상가</th><th>현재 판가 마진</th><th>재판가(목표)</th><th>필요 판가</th><th>확인</th><th></th></tr></thead>
+      <tbody>${rows.map(restockRow).join('') || '<tr><td colspan="11" class="muted">판매중지 + 품절/재고부족 상품이 없습니다.</td></tr>'}</tbody></table>
     <div class="muted" style="margin-top:8px;line-height:1.7">
       판정은 감지 실행기(파이썬)가 소싱처 <b>정상가</b>·수량·마진으로 내립니다. 이 화면은 그 기록을 읽어
-      버튼을 잠그고, 누를 때 서버가 <b>다시 계산</b>해 ${r.floorPct}% 미달이면 거부합니다.
-      복구는 <b>시트 판매상태만</b> 바꿉니다 — 마켓은 셀러오피스에서 직접 바꿔야 합니다.
+      버튼을 잠그고, 누를 때 서버가 <b>다시 계산</b>해 재판가의 ${r.relistMinPct || 30}% 미달이면 거부합니다.
+      복구는 <b>시트 판매상태</b>(+ 재판가일 때 <b>판매가</b>)만 바꿉니다 — 마켓은 셀러오피스에서 직접 바꿔야 합니다.
       기록 유효시간 ${r.maxNoteAgeHours}시간.
     </div>
   </div>`;
 }
 
 function restockRow(i) {
-  const tone = i.gate === 'PASS' ? 'ok' : (i.gate === 'BLOCK' ? 'urgent' : 'watch');
-  const label = i.gate === 'PASS' ? '재판매 가능' : (i.gate === 'BLOCK' ? '차단' : (i.gate === 'WAITING' ? '회복 전' : '미확인'));
+  const tone = i.gate === 'PASS' ? 'ok' : (i.gate === 'REPRICE' ? 'watch' : (i.gate === 'BLOCK' ? 'urgent' : 'watch'));
+  const label = i.gate === 'PASS' ? '재판매 가능' : (i.gate === 'REPRICE' ? '재판가 재판매' : (i.gate === 'BLOCK' ? '차단' : (i.gate === 'WAITING' ? '회복 전' : '미확인')));
   return `<tr>
     <td><span class="badge t-${tone}">${esc(label)}</span></td>
     <td>${withThumb_(i, `<div style="font-weight:700">${esc(i.name)}</div>
@@ -1781,19 +1807,23 @@ function restockRow(i) {
     <td>${esc(i.stock)}</td>
     <td class="n">${i.qty === null ? '—' : i.qty}</td>
     <td class="n">${i.listPrice === null ? '—' : Number(i.listPrice).toLocaleString('ko-KR') + ' ' + esc(i.currency)}</td>
-    <td class="n" style="color:${i.marginPct === null ? '#9ca3af' : (i.marginPct < 20 ? '#dc2626' : '#16a34a')}">${i.marginPct === null ? '—' : i.marginPct + '%'}</td>
+    <td class="n" style="color:${i.marginPct === null ? '#9ca3af' : (i.marginPct < 30 ? '#dc2626' : '#16a34a')}">${i.marginPct === null ? '—' : i.marginPct + '%'}</td>
+    <td class="n" style="font-weight:${i.relistPrice ? 700 : 400};color:${i.relistPrice ? '#b45309' : '#9ca3af'}">${i.relistPrice ? won(i.relistPrice) + (i.relistMarginPct === null ? '' : `<div class="muted" style="font-weight:400">마진 ${i.relistMarginPct}%</div>`) : '—'}</td>
     <td class="n">${i.requiredPrice ? won(i.requiredPrice) : '—'}</td>
     <td class="muted">${esc(i.noteAt || '—')}</td>
     <td>${i.resumeAllowed
-      ? `<button class="btn primary" onclick="resumeRestock(${i.row})">판매중 복구</button>`
+      ? `<button class="btn primary" onclick="resumeRestock(${i.row})">${i.gate === 'REPRICE' ? '재판가로 복구' : '판매중 복구'}</button>`
       : `<button class="btn" disabled style="opacity:.5;cursor:not-allowed">복구 불가</button>`}</td>
   </tr>`;
 }
 
 async function resumeRestock(row) {
-  if (!confirm('이 상품을 판매중으로 복구할까요?\n(시트 판매상태만 바뀝니다 — 마켓은 셀러오피스에서 직접)')) return;
-  // 행번호가 아니라 목록이 준 확인값(상품번호·사업자·버전)으로 보낸다. 거부되면 보여 주고 끝(자동 재시도 없음).
   const item = ((S.restock && S.restock.items) || []).find(i => i.row === row);
+  const ask = item && item.gate === 'REPRICE'
+    ? '이 상품을 재판가 ' + won(item.relistPrice) + ' 로 올리고 판매중으로 복구할까요?\n(시트 판매가·판매상태만 바뀝니다 — 마켓은 셀러오피스에서 직접)'
+    : '이 상품을 판매중으로 복구할까요?\n(시트 판매상태만 바뀝니다 — 마켓은 셀러오피스에서 직접)';
+  if (!confirm(ask)) return;
+  // 행번호가 아니라 목록이 준 확인값(상품번호·사업자·버전)으로 보낸다. 거부되면 보여 주고 끝(자동 재시도 없음).
   try {
     const lock = writeBlocked_(S.versionGate, 'apiRestockResume', WRITE_FNS);   // 판 잠금이 먼저
     if (lock) throw new Error(lock);
@@ -2243,19 +2273,226 @@ async function loadTimeline(card) {
   }
 }
 
+/* ───────────────────────────────────────────────────────────────
+   실시간 신규주문·클레임 알림 바 (서버 Alerts.gs)
+   ───────────────────────────────────────────────────────────────
+   2026-11-30 승인(#41494·#41515): 폰·PC 웹앱 맨 위에 **미처리 신규주문·취소·반품·교환·문의**를
+   띄우고, 화면을 새로고침하지 않아도 30~60초마다 조용히 다시 확인한다.
+
+   왜 서버를 30~60초마다 부르나: GAS 는 PC 처럼 상시 연결을 유지할 수 없다(폴링만 가능).
+   그래서 **5분 시간 트리거(Alerts.gs)** 가 주문 장부를 훑어 스냅숏을 캐시에 채우고,
+   화면의 폴링은 대개 그 스냅숏만 받는다 — 회수는 1회, 계산은 5분에 한 번이다.
+   스냅숏이 10분 넘게 묵었으면 서버가 그 자리에서 다시 센다(화면이 늘 최신).
+
+   규칙
+    · 0건과 못 읽음을 구분한다 — `ok:false` 면 배너를 그리지 않는다(거짓 0건 금지).
+    · 소리·브라우저 알림은 **건수가 늘었을 때만** 1회. 소리는 끌 수 있고(저장됨),
+      브라우저 알림 권한은 **사람이 버튼을 눌렀을 때만** 요청한다.
+    · 배너는 main 밖에 있어 탭을 바꾸거나 화면을 다시 그려도 그대로 남는다.
+   ─────────────────────────────────────────────────────────────── */
+const ALERT_POLL_MS = 45000;              // 30~60초 — 승인 범위 안
+const ALERT_SOUND_KEY = 'snm_alert_sound';
+const ALERT_KIND_ORDER = ['cancel', 'ret', 'exch', 'inquiry', 'new'];
+const ALERT_KIND_LABEL = { cancel: '취소', ret: '반품', exch: '교환', inquiry: '문의', new: '신규주문' };
+const ALERT_KIND_ICON = { cancel: '↩', ret: '↺', exch: '⇄', inquiry: '💬', new: '🛒' };
+// 알림 바 상태 — 타이머·직전 총건수(증가 판단)·펼침·음소거
+const AW = { timer: null, lastTotal: null, open: false, muted: false, audio: null, hidden: false, fails: 0 };
+
+function alertMuted_() {
+  try { return localStorage.getItem(ALERT_SOUND_KEY) === 'off'; } catch (e) { return false; }
+}
+function alertSetMuted_(on) {
+  AW.muted = !!on;
+  try { localStorage.setItem(ALERT_SOUND_KEY, on ? 'off' : 'on'); } catch (e) { /* 저장 못해도 이번 실행은 된다 */ }
+  alertPaint_(S.orderAlerts);
+}
+function alertCounts_(d) {
+  const c = (d && d.counts) || {};
+  const out = {};
+  ALERT_KIND_ORDER.forEach(k => { out[k] = Number(c[k] || 0); });
+  out.unknown = Number(c.unknown || 0);
+  out.normal = Number(c.normal || 0);
+  return out;
+}
+function alertTotal_(d) {
+  const c = alertCounts_(d);
+  return ALERT_KIND_ORDER.reduce((n, k) => n + c[k], 0);
+}
+/** 알림이 하나라도 있는가 — 클레임(돈이 걸린 것)이 있으면 '급한' 색. */
+function alertCalm_(d) {
+  const c = alertCounts_(d);
+  return !(c.cancel || c.ret || c.exch || c.inquiry);
+}
+function alertMailLine_(d) {
+  const m = (d && d.mail) || null;
+  if (!m || !m.count) return '';
+  return `<span class="ab-meta">메일 알림 ${esc(String(m.count))}건</span>`;
+}
+function alertChips_(d) {
+  const c = alertCounts_(d);
+  return ALERT_KIND_ORDER.filter(k => c[k] > 0).map(k =>
+    `<span class="ab-chip${(k === 'cancel' || k === 'ret') ? ' hot' : ''}">${esc(ALERT_KIND_ICON[k])} ${esc(ALERT_KIND_LABEL[k])} ${esc(String(c[k]))}</span>`
+  ).join('');
+}
+function alertItemHtml_(it) {
+  const x = it || {};
+  const label = ALERT_KIND_LABEL[x.kind] || x.label || '';
+  const who = [x.market, x.entity].filter(Boolean).join(' · ');
+  const memo = [x.name, x.option].filter(Boolean).join(' / ');
+  const no = x.no ? '주문 ' + x.no : '';
+  return `<div class="ab-item" onclick="alertOpen_('${esc(x.no || '')}')" title="${esc([label, who, memo, no, x.status].filter(Boolean).join(' · '))}">
+    <span>${esc(ALERT_KIND_ICON[x.kind] || '•')}</span>
+    <span class="nm"><b>${esc(label)}</b> ${esc(memo)}</span>
+    <span class="ab-meta">${esc(who)}${no ? ' · ' + esc(no) : ''}${x.date ? ' · ' + esc(x.date) : ''}</span>
+  </div>`;
+}
+/** 배너 HTML — 순수 함수(테스트가 DOM 없이 부른다). 그릴 것이 없으면 ''. */
+function alertBarHtml_(d) {
+  const r = d || {};
+  if (r.ok === false) return '';                 // 못 읽었음 — 0건으로 그리지 않는다
+  const total = alertTotal_(r);
+  const items = r.items || [];
+  const mailCount = Number((r.mail && r.mail.count) || 0);
+  if (!total && !mailCount) return '';
+  if (AW.hidden) return '';
+  const shown = AW.open ? items.slice(0, 8) : items.slice(0, 3);
+  const more = items.length > shown.length;
+  const watch = r.watch || {};
+  const meta = [
+    r.at ? esc(r.at) + ' 기준' : '',
+    watch.installed ? (Number(watch.everyMinutes) || 5) + '분 감시' : '즉석 확인(5분 감시 미설치)',
+    r.rows ? '주문 ' + esc(String(r.rows)) + '건' : ''
+  ].filter(Boolean).join(' · ');
+  const head = total
+    ? `<b>🔔 새 주문·클레임 ${esc(String(total))}건</b>`
+    : `<b>🔔 메일 알림 ${esc(String(mailCount))}건</b>`;
+  return `<div class="ab${alertCalm_(r) ? ' calm' : ''}">
+    <div class="ab-main">${head}${alertChips_(r)}${alertMailLine_(r)}
+      <span class="ab-grow"></span>
+      <button class="ab-btn" onclick="alertOpen_('')">주문 보기</button>
+      <button class="ab-btn" onclick="alertSetMuted_(${AW.muted ? 'false' : 'true'})">${AW.muted ? '🔇 소리 켜기' : '🔊 소리 끄기'}</button>
+      ${alertPushButton_()}
+      ${items.length > 3 ? `<button class="ab-btn" onclick="alertToggleOpen_()">${AW.open ? '접기' : '더보기'}</button>` : ''}
+      <button class="ab-btn" onclick="alertHide_()">✕</button>
+    </div>
+    ${shown.length ? `<div class="ab-items">${shown.map(alertItemHtml_).join('')}</div>` : ''}
+    ${more && !AW.open ? `<span class="ab-meta">그 밖에 ${esc(String(items.length - shown.length))}건</span>` : ''}
+    <span class="ab-meta">${meta}</span>
+  </div>`;
+}
+/** 브라우저 알림 권한 버튼 — 이미 허용·차단이면 그리지 않는다. */
+function alertPushButton_() {
+  try {
+    if (typeof Notification === 'undefined') return '';
+    if (Notification.permission === 'default') {
+      return '<button class="ab-btn" onclick="alertEnablePush_()">🔔 브라우저 알림 켜기</button>';
+    }
+  } catch (e) { return ''; }
+  return '';
+}
+function alertPaint_(d) {
+  const box = document.getElementById('alertbar');
+  if (!box) return;
+  const html = alertBarHtml_(d);
+  box.innerHTML = html;
+  box.hidden = !html;
+}
+/** 건수가 늘었을 때만 1회 — 소리(음소거 아니면) + 브라우저 알림(권한 허용 시). */
+function alertAnnounce_(from, to, d) {
+  if (from === null || to <= from) return;
+  const up = to - from;
+  AW.hidden = false;                    // 닫아 둔 배너도 새 소식이 오면 다시 띄운다
+  if (!AW.muted) alertBeep_();
+  try {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    const body = ALERT_KIND_ORDER.filter(k => alertCounts_(d)[k] > 0)
+      .map(k => ALERT_KIND_LABEL[k] + ' ' + alertCounts_(d)[k]).join(' · ');
+    const n = new Notification('새 주문·클레임 ' + up + '건 늘었습니다(모두 ' + to + '건)', { body: body, tag: 'snm-order-alert' });
+    n.onclick = function () {
+      try { window.focus(); } catch (e) { /* 무시 */ }
+      alertOpen_('');
+      try { n.close(); } catch (e) { /* 무시 */ }
+    };
+  } catch (e) { /* 알림을 못 띄워도 배너는 그려진다 */ }
+}
+/** 짧은 알림음(Web Audio). 브라우저가 막으면 조용히 넘어간다 — 소리는 부가 기능이다. */
+function alertBeep_() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!AW.audio) AW.audio = new Ctx();
+    const a = AW.audio;
+    if (a.state === 'suspended' && a.resume) a.resume();
+    const o = a.createOscillator();
+    const g = a.createGain();
+    o.type = 'sine';
+    o.frequency.value = 880;
+    g.gain.setValueAtTime(0.0001, a.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.18, a.currentTime + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.35);
+    o.connect(g);
+    g.connect(a.destination);
+    o.start();
+    o.stop(a.currentTime + 0.38);
+  } catch (e) { /* 무시 */ }
+}
+/** 권한 요청은 **사람이 누를 때만**(브라우저가 자동 요청을 막는다). */
+function alertEnablePush_() {
+  try {
+    if (typeof Notification === 'undefined') return toast('이 브라우저는 알림을 지원하지 않습니다');
+    Notification.requestPermission().then(() => { alertPaint_(S.orderAlerts); });
+  } catch (e) { toast('알림 권한을 요청하지 못했습니다'); }
+}
+function alertToggleOpen_() { AW.open = !AW.open; alertPaint_(S.orderAlerts); }
+function alertHide_() { AW.hidden = true; alertPaint_(S.orderAlerts); }
+/** 알림 한 건을 누르면 그 주문으로 — 주문 탭의 검색어(주문번호)로 좁힌다(서버 다시 읽기 1회). */
+function alertOpen_(no) {
+  if (no) { S.of.q = String(no); S.of.tab = 'all'; S.of.flag = 'all'; }
+  S.tab = 'orders';
+  AW.hidden = true;
+  if (no) reloadOrders(); else render();
+  alertPaint_(S.orderAlerts);
+}
+/** 폴링 1회 — 실패해도 화면을 건드리지 않는다(배너는 마지막 값 유지). 연속 실패 시 조용히 쉰다. */
+async function alertTick_() {
+  if (!S.key) return;
+  try {
+    const d = await call('apiOrderAlerts');
+    AW.fails = 0;
+    const before = AW.lastTotal;
+    S.orderAlerts = d;
+    AW.lastTotal = alertTotal_(d);
+    alertAnnounce_(before, AW.lastTotal, d);
+    alertPaint_(d);
+  } catch (e) {
+    AW.fails++;
+    // 구 서버(재배포 전)면 없는 API 라 계속 실패한다 — 배너만 비우고 폴링은 계속(가볍다).
+    if (AW.fails >= 3 && !(S.orderAlerts && S.orderAlerts.ok)) alertPaint_({ ok: false });
+  }
+}
+/** 자동 확인 시작 — 한 번만 걸고, 이미 걸려 있으면 그대로 둔다. */
+function alertWatchStart_() {
+  if (AW.timer) return;
+  AW.muted = alertMuted_();
+  if (typeof setInterval === 'function') AW.timer = setInterval(alertTick_, ALERT_POLL_MS);
+}
+
 async function refresh() {
   if (!S.key) { showKeyGate_(); return; }
   try {
     // 영역 계약(Zones.gs)은 없어도 화면이 서야 한다 — 구 백엔드면 ZONE_FALLBACK 으로 그린다.
     // 판 게이트를 먼저 정한다 — 결과가 나오기 전·실패해도 쓰기는 잠긴 채로 둔다(writeBlocked_)
     S.versionGate = await call('apiVersion').then(r => versionGate_(r), e => versionGate_(null, e));
-    const [zones, home, alerts, money, settings, who, restock] = await Promise.all([
+    const [zones, home, alerts, money, settings, who, restock, orderAlerts] = await Promise.all([
       call('apiZones').catch(() => null),
       call('apiHome', S.af), call('apiAlerts'), call('apiMoney'), call('apiSettings'), call('apiSession'),
-      call('apiRestock')
+      call('apiRestock'),
+      // 알림은 없어도 화면이 서야 한다 — 구 서버(재배포 전)면 이 API 가 없어 null 로 남는다(거짓 0건 금지).
+      call('apiOrderAlerts').catch(() => null)
     ]);
     S.zones = zones; S.home = home; S.alerts = alerts; S.money = money; S.settings = settings; S.who = who;
     S.restock = restock;
+    S.orderAlerts = orderAlerts;
     S.tab = normalizeTab_(S.tab);
     const stampEl = document.getElementById('stamp');
     if (stampEl && home.stamp) stampEl.textContent = home.stamp;
@@ -2268,6 +2505,10 @@ async function refresh() {
     }
     await loadBoard(true);
     render();
+    // 자동 확인은 첫 화면이 다 그려진 뒤에 건다(처음 값은 이미 받아 두었다 — 바로 그린다).
+    alertWatchStart_();
+    AW.lastTotal = alertTotal_(S.orderAlerts);
+    alertPaint_(S.orderAlerts);
   } catch (e) {
     document.getElementById('main').innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
   }
