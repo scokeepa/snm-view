@@ -357,6 +357,8 @@ const S = {
   zone: '',               // 지금 서 있는 영역 키
   who: null,
   orderAlerts: null,       // 신규주문·클레임 알림(Alerts.gs apiOrderAlerts) — 상단 배너가 그린다
+  fw: null,                // 배대지 현황(Forwarder.gs apiForwarderStatus) — 「🚚 배대지」 탭이 그린다
+  fwf: { stage: '', forwarder: '', entity: '' },   // 배대지 탭 필터 — 서버가 받아 건수를 다시 센다
   thumbIdx: null          // 상품명 → 썸네일 색인(상품 보드 응답에서 만든다) — 보드를 다시 받으면 비운다
 };
 
@@ -378,6 +380,7 @@ const ZONE_FALLBACK = [
   { key: 'fulfil', name: '배대지·정산', tagline: '주문·마켓분석·정산', tabs: [
     { key: 'home', label: '마켓분석', icon: '🏠', nav: true, mode: 'read', badge: '', sheets: [], gates: [] },
     { key: 'orders', label: '주문', icon: '🧾', nav: true, mode: 'write', badge: 'claims', sheets: [], gates: [] },
+    { key: 'forwarders', label: '배대지', icon: '🚚', nav: true, mode: 'read', badge: '', sheets: [], gates: [] },
     { key: 'money', label: '매출·정산', icon: '💰', nav: true, mode: 'read', badge: '', sheets: [], gates: [] },
     { key: 'order', label: '주문 카드', icon: '🧾', nav: false, mode: 'write', badge: '', sheets: [], gates: [] }] },
   { key: 'common', name: '공통', tagline: '설정·기준', tabs: [
@@ -738,6 +741,7 @@ async function render() {
     let body;
     if (S.tab === 'home') body = scrHome();
     else if (S.tab === 'orders') { await loadOrders(); body = scrOrders(); }
+    else if (S.tab === 'forwarders') { await loadForwarders(); body = scrForwarders(); }
     else if (S.tab === 'order') body = scrOrderCard();
     else if (S.tab === 'board') body = scrBoard();
     else if (S.tab === 'card') body = scrCard();
@@ -1061,6 +1065,7 @@ function scrOrdersBody_(o) {
     <span class="chip ${S.of.flag === 'normal' ? 'on' : ''}" onclick="setOrderFlag('normal')">정상 ${d.counts.normal}</span>
     <span class="chip ${S.of.flag === 'claim' ? 'on' : ''}" onclick="setOrderFlag('claim')">클레임 ${d.counts.claim}</span>
     <span style="margin-left:auto;display:flex;gap:6px">
+      ${hasForwarderTab_() ? '<span class="chip" onclick="go(\'forwarders\')" title="배대지별 신청·입고·결제·배송 현황">🚚 배대지</span>' : ''}
       <span class="chip ${view === 'core' ? 'on' : ''}" onclick="setOrderView('core')">핵심 보기</span>
       <span class="chip ${view === 'full' ? 'on' : ''}" onclick="setOrderView('full')">전체 열(${(d.columns || []).length})</span>
     </span>
@@ -1353,6 +1358,7 @@ function homeShortcuts() {
   <div class="row" style="margin-top:14px">
     <button class="btn" onclick="go('board')">📦 상품 보드</button>
     <button class="btn" onclick="go('orders')">🧾 주문 워크벤치</button>
+    ${hasForwarderTab_() ? '<button class="btn" onclick="go(\'forwarders\')">🚚 배대지 현황</button>' : ''}
     <button class="btn" onclick="go('money')">💰 매출·정산</button>
     <button class="btn" onclick="go('alerts')">🚨 경보함</button>
     <button class="btn" onclick="go('restock')">📦 재입고</button>
@@ -1496,6 +1502,163 @@ async function openCostMissing(state, offset) {
   if (!S.cm || S.cm.state !== state || S.cm.offset !== offset) return;   // 그사이 다른 조건을 눌렀다
   S.cm.loading = false; S.cm.data = data;
   render();
+}
+
+/** 이 화면의 탭이 지금 계약에 있는가 — 없으면(구 서버) 진입점을 권하지 않는다(계약이 화면보다 앞선다). */
+function hasForwarderTab_() { return !!tabMeta_('forwarders'); }
+
+/* ── 1-b. 배대지 현황 (Forwarder.gs) — 신청·처리·배송을 폰에서 바로 ──────
+   상문 님 요청(#41700) *"배대지 신청, 처리현황, 배송현황도 넥스트셀러 및 앱스에서 실시간 조회"*.
+   판정은 서버(`apiForwarderStatus`)가 한다 — 화면은 단계 칩·배대지 칩·목록만 그린다.
+   **근거 없는 단계는 「미확인」으로 그린다(0건으로 그리지 않는다).**
+   ─────────────────────────────────────────────────────────── */
+async function loadForwarders(force) {
+  if (S.fw && !force) return S.fw;
+  try {
+    S.fw = await call('apiForwarderStatus', S.fwf);
+  } catch (e) {
+    // 구 서버(재배포 전)에는 apiForwarderStatus 가 없다 — 화면 전체를 죽이지 않고 그 자리에 밝힌다.
+    S.fw = { ok: false, error: e.message, staleServer: /없는 API|apiForwarderStatus/.test(String(e.message)) };
+  }
+  return S.fw;
+}
+async function reloadForwarders() {
+  S.fw = null;
+  try { await loadForwarders(true); } catch (e) { S.fw = { ok: false, error: e.message }; }
+  render();
+}
+function setFwStage(k) { S.fwf.stage = (S.fwf.stage === k ? '' : k); reloadForwarders(); }
+function setFwForwarder(i) {
+  const list = (S.fw && S.fw.forwarders) || [];
+  const key = i < 0 ? '' : ((list[i] || {}).key || '');
+  S.fwf.forwarder = (S.fwf.forwarder && S.fwf.forwarder === key) ? '' : key;
+  reloadForwarders();
+}
+function setFwEntity(e) { S.fwf.entity = (S.fwf.entity === e ? '' : e); reloadForwarders(); }
+function openOrderByNo(no) {
+  // 배대지 목록의 주문번호로 주문 워크벤치를 좁혀 연다(같은 화면 안에서 확인).
+  S.of = Object.assign({}, S.of, { q: String(no || ''), tab: 'all', flag: 'all' });
+  S.orders = null;
+  go('orders');
+}
+/** 단계 칩 — count 가 null 이면 **미확인**(0건이 아니다). */
+function fwStageChip_(s) {
+  const on = (S.fwf.stage || '') === s.key;
+  const n = (s.count === null || s.count === undefined)
+    ? '<span class="muted">미확인</span>' : '<b>' + s.count + '</b>';
+  const tip = s.blind ? s.reason : s.basis;
+  return `<span class="chip ${on ? 'on' : ''}" title="${esc(tip)}" onclick="setFwStage('${esc(s.key)}')">${s.icon || ''} ${esc(s.label)} ${n}</span>`;
+}
+function fwWhy_(x) {
+  return x.why ? `<span class="muted" style="font-size:11px">근거: ${esc(x.why)}</span>` : '';
+}
+function fwTrack_(x) {
+  if (x.tracking) return `${esc(x.carrier || '택배')} <b>${esc(x.tracking)}</b>`;
+  if (x.intlTracking) return `국제 ${esc(x.intlTracking)}`;
+  return '<span class="muted">송장 없음</span>';
+}
+function fwCard_(x) {
+  return `<div class="ocard" style="cursor:default">
+    <div class="top">
+      <span class="badge t-muted">🚚 ${esc(x.forwarder)}</span>
+      ${x.direct ? '<span class="badge t-muted">직배송</span>' : ''}
+      <span class="badge ${esc(fwTone_(x.stage))}">${esc(x.stageLabel)}</span>
+      ${x.daysAgo === null || x.daysAgo === undefined ? '' : `<span class="muted">${x.daysAgo}일 경과</span>`}
+      <span class="muted" style="margin-left:auto">${esc(x.date || '')}</span>
+    </div>
+    <div class="nm" style="cursor:pointer" onclick="openOrderByNo('${esc(x.no)}')">${esc(x.name || '(상품명 없음)')}</div>
+    <div class="sub">${esc(x.market)} · ${esc(x.no)}${x.option ? ' · ' + esc(x.option) : ''}</div>
+    <div class="foot" style="font-size:11.5px">
+      <span>${fwTrack_(x)}</span>
+      <span>배대지비 ${x.fee === null || x.fee === undefined
+        ? (x.feeRaw ? esc(x.feeRaw) : '<span class="muted">미입력</span>') : won(x.fee)}</span>
+    </div>
+    <div style="margin-top:4px;font-size:11px">${esc(x.status || '—')}</div>
+    <div style="margin-top:2px">${fwWhy_(x)}</div>
+  </div>`;
+}
+function fwTone_(stage) {
+  const t = { applied: 't-wait', received: 't-watch', bundle: 't-watch', fee: 't-warn',
+    shipping: 't-watch', done: 't-ok', claim: 't-stop', unassigned: 't-muted' };
+  return t[stage] || 't-muted';
+}
+function fwTable_(items) {
+  return `<div style="overflow-x:auto"><table class="ocore">
+    <thead><tr><th>배대지</th><th>단계</th><th>주문</th><th>상품</th><th>송장</th>
+      <th style="text-align:right">배대지비</th><th class="n">경과</th><th>근거·마켓상태</th></tr></thead>
+    <tbody>${items.map(x => `<tr>
+      <td><b>${esc(x.forwarder)}</b>${x.direct ? ' <span class="badge t-muted">직배송</span>' : ''}<div class="muted" style="font-size:10.5px">${esc(x.entity)}</div></td>
+      <td><span class="badge ${esc(fwTone_(x.stage))}">${esc(x.stageLabel)}</span></td>
+      <td><span style="cursor:pointer;color:var(--brand)" onclick="openOrderByNo('${esc(x.no)}')">${esc(x.no)}</span>
+        <div class="muted" style="font-size:10.5px">${esc(x.market)} · ${esc(x.date || '')}</div></td>
+      <td style="max-width:340px">${withThumb_(x, `<div class="clamp1">${esc(x.name)}</div>`, 30)}</td>
+      <td>${fwTrack_(x)}</td>
+      <td style="text-align:right">${x.fee === null || x.fee === undefined
+        ? (x.feeRaw ? esc(x.feeRaw) : '<span class="muted">미입력</span>') : won(x.fee)}</td>
+      <td class="n">${x.daysAgo === null || x.daysAgo === undefined ? '—' : x.daysAgo + '일'}</td>
+      <td style="max-width:300px"><div style="font-size:11px">${esc(x.status || '—')}</div>${fwWhy_(x)}</td>
+    </tr>`).join('')}</tbody></table></div>`;
+}
+function scrForwarders() {
+  const d = S.fw;
+  if (!d) return '<div class="empty">불러오는 중…</div>';
+  if (d.ok === false) {
+    return `<h2>🚚 배대지 현황</h2>
+    <div class="card" style="border-color:#fecaca;background:#fef2f2;font-size:12.5px">
+      <b>배대지 현황을 읽지 못했습니다.</b>
+      <div class="muted" style="margin-top:4px">${esc(d.error || '')}</div>
+      <div class="muted" style="margin-top:6px">${d.staleServer
+        ? '서버(GAS)가 아직 구판입니다 — 재배포 뒤 이 화면이 동작합니다(화면을 먼저 올렸을 때).'
+        : '진행 0건으로 그리지 않습니다 — 시트를 확인한 뒤 다시 열어 주세요.'}</div>
+      <button class="btn" style="margin-top:8px" onclick="reloadForwarders()">다시 읽기</button>
+    </div>`;
+  }
+  const stages = d.stages || [];
+  const fw = d.forwarders || [];
+  const items = d.items || [];
+  const blind = d.blind || [];
+  const f = d.filter || {};
+  const moving = ['applied', 'received', 'bundle', 'fee', 'shipping']
+    .reduce((n, k) => n + ((d.counts || {})[k] || 0), 0);
+  return `
+  <h2>🚚 배대지 현황 <span class="muted">${esc(d.at || '')} · 주문 ${d.rows}건에서 셈</span></h2>
+  <div class="card" style="margin-bottom:10px">
+    <div class="frow" style="margin-bottom:7px">
+      <span class="flab">사업자</span>
+      <span class="chip ${!f.entity ? 'on' : ''}" onclick="setFwEntity('')">전체</span>
+      <span class="chip ${f.entity === '에스엔엠글로벌' ? 'on' : ''}" onclick="setFwEntity('에스엔엠글로벌')">루메픽</span>
+      <span class="chip ${f.entity === '후쿠오카후야' ? 'on' : ''}" onclick="setFwEntity('후쿠오카후야')">후야</span>
+      <span class="muted" style="margin-left:auto">배대지 ${fw.length}곳 · 진행 중 ${moving}건${d.directTotal ? ' · 직배송 ' + d.directTotal + '건' : ''}</span>
+    </div>
+    <div class="frow" style="margin-bottom:6px">
+      <span class="flab">단계</span>
+      <span class="chip ${!f.stage ? 'on' : ''}" onclick="setFwStage('')">전체 ${d.total}</span>
+      ${stages.map(fwStageChip_).join('')}
+    </div>
+    <div class="frow">
+      <span class="flab">배대지</span>
+      <span class="chip ${!f.forwarder ? 'on' : ''}" onclick="setFwForwarder(-1)">전체</span>
+      ${fw.map((x, i) => `<span class="chip ${f.forwarder === x.key ? 'on' : ''}" title="${esc(x.label)} · ${x.total}건${x.direct ? ' (배대지 미경유 직배송)' : ''}" onclick="setFwForwarder(${i})">${esc(x.label)} <b>${x.total}</b>${x.direct ? ' <span class="muted">직배송</span>' : ''}</span>`).join('')}
+      ${d.forwardersOverflow ? `<span class="muted">그 밖 ${d.forwardersOverflow}건</span>` : ''}
+    </div>
+    <div class="muted" style="margin-top:7px;font-size:11px">근거: ${esc(d.tab)}${d.source === 'orders' ? ' (「배대지_현황」 탭 없음)' : ' + 「배대지_현황」'}</div>
+  </div>
+  ${blind.length ? `<div class="note" style="margin-bottom:10px;font-size:11.5px">
+    <b>미확인 단계 — 0건이 아닙니다</b>
+    <div style="margin-top:4px">${blind.map(b => '· <b>' + esc(b.label) + '</b> — ' + esc(b.reason)).join('<br>')}</div>
+  </div>` : ''}
+  ${items.length ? (isPhone_()
+    ? `<div class="plist" style="grid-template-columns:minmax(0,1fr)">${items.map(fwCard_).join('')}</div>`
+    : fwTable_(items))
+    : '<div class="card muted">조건에 맞는 배대지 주문이 없습니다.</div>'}
+  <div class="row muted" style="margin-top:8px;font-size:11.5px">
+    <span>${d.shown}건 조회 (전체 ${d.total}건)</span>
+    ${d.shown > items.length ? `<span>화면에는 ${items.length}건까지 보입니다</span>` : ''}
+    <button class="btn" style="margin-left:auto" onclick="reloadForwarders()">🔄 다시 읽기</button>
+  </div>
+  <div class="card muted" style="margin-top:10px;font-size:11.5px;line-height:1.7">
+    ${(d.notes || []).map(x => '· ' + esc(x)).join('<br>')}
+  </div>`;
 }
 
 /* ── 2. 상품 보드 ───────────────────────────────────────────── */
