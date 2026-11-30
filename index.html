@@ -356,6 +356,8 @@ const S = {
   zones: null,            // Zones.gs 계약(셀러픽 3모드 ↔ 탭) — apiZones() 응답
   zone: '',               // 지금 서 있는 영역 키
   who: null,
+  sig: '',                // 마지막으로 그린 서버 값의 지문(바뀌었을 때만 다시 그린다)
+  boardAt: 0,             // 상품 카드를 마지막으로 받은 시각(1분 안이면 apiBoard 를 건너뛴다)
   orderAlerts: null,       // 신규주문·클레임 알림(Alerts.gs apiOrderAlerts) — 상단 배너가 그린다
   fw: null,                // 배대지 현황(Forwarder.gs apiForwarderStatus) — 「🚚 배대지」 탭이 그린다
   fwf: { stage: '', forwarder: '', entity: '' },   // 배대지 탭 필터 — 서버가 받아 건수를 다시 센다
@@ -752,6 +754,7 @@ async function render() {
     else if (S.tab === 'settings') body = scrSettings();
     else body = scrHome();
     main.innerHTML = versionBanner_() + zoneHead_() + body;
+    mountBoardList_();          // 보드 탭이면 처음 30건 먼저, 나머지는 다음 프레임에
   } catch (err) {
     main.innerHTML = '<div class="empty">화면 오류: ' + esc(err.message) + '</div>';
   }
@@ -1690,9 +1693,35 @@ function scrBoard() {
       ${b.total}건${b.cached ? ` / 받아둔 ${b.cached}건에서 즉시 거름` : ''}</span>
   </div>
   ${b.truncated ? '<div class="muted" style="margin:-4px 0 8px 2px">서버 상한까지만 받았습니다 — 그 밖의 행은 시트에서 확인하세요.</div>' : ''}
-  ${b.rows.length ? `<div class="plist">${b.rows.map(pcard).join('')}</div>`
+  ${b.rows.length ? `<div class="plist" id="plist" data-n="${b.rows.length}"></div>`
     : '<div class="empty">조건에 맞는 상품이 없습니다.</div>'}
   `;
+}
+
+/*
+ * 상품 카드 점진 렌더 — 316건(2026-11-30 실측)을 한 번에 innerHTML 로 그리면 폰에서 프레임이 끊긴다.
+ * 화면에 바로 보이는 **처음 30건**을 먼저 붙이고, 남은 카드는 requestAnimationFrame 청크(60건)로
+ * 이어 붙인다. 사용자는 빈 화면을 기다리지 않고, 스크롤은 이미 그려진 카드에서 바로 된다.
+ * 다시 그리면 앞의 예약은 취소한다(두 벌이 겹쳐 붙지 않게).
+ */
+let BOARD_RAF = 0;
+function mountBoardList_() {
+  const box = document.getElementById('plist');
+  if (!box) return;
+  if (BOARD_RAF && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(BOARD_RAF);
+  BOARD_RAF = 0;
+  const rows = (S.board && S.board.rows) || [];
+  const FIRST = 30, CHUNK = 60;
+  let i = 0;
+  const step = () => {
+    const end = i === 0 ? Math.min(FIRST, rows.length) : Math.min(i + CHUNK, rows.length);
+    let html = '';
+    for (; i < end; i++) html += pcard(rows[i]);
+    if (html) box.insertAdjacentHTML('beforeend', html);
+    BOARD_RAF = (i < rows.length && typeof requestAnimationFrame === 'function')
+      ? requestAnimationFrame(step) : 0;
+  };
+  step();
 }
 
 /* 왼쪽 정사각형 사진 + 오른쪽 정보 — 네이버 쇼핑 검색 결과처럼 한 줄씩 읽힌다 */
@@ -1744,7 +1773,7 @@ function scrCard() {
   <button class="btn ghost" onclick="go('board')" style="margin-bottom:10px">← 목록</button>
   <div class="hero">
     <div style="display:flex;gap:12px;align-items:flex-start">
-      ${c.thumb ? `<img src="${esc(c.thumb)}" alt="" loading="lazy" style="flex:0 0 88px;width:88px;height:88px;border-radius:12px;object-fit:cover;background:rgba(255,255,255,.12)">` : ''}
+      ${c.thumb ? `<img src="${esc(c.thumb)}" alt="" loading="lazy" decoding="async" width="88" height="88" style="flex:0 0 88px;width:88px;height:88px;border-radius:12px;object-fit:cover;background:rgba(255,255,255,.12)">` : ''}
       <div style="flex:1;min-width:0">
         <div class="meta" style="display:flex;gap:6px;flex-wrap:wrap">
           <span class="badge t-${tone(c['경보단계'])}">${esc(c['경보단계'] || '경보없음')}</span>
@@ -2353,6 +2382,8 @@ async function loadHome() {
   try {
     S.home = await call('apiHome', S.af);
     if (S.home && S.home.stamp) document.getElementById('stamp').textContent = S.home.stamp;
+    S.sig = '';          // 화면 값이 바뀌었다 — 다음 apiBoot 와 비교해 다시 그린다
+    snapSave_();
     if (S.tab === 'home') render();
   } catch (e) {
     toast(e.message);
@@ -2364,6 +2395,8 @@ async function loadBoard(force) {
     try {
       S.boardAll = await call('apiBoard', {});   // 조건 없이 한 번 — 서버 상한(CFG.listCap)까지
       S.thumbIdx = null;                        // 새 카드로 썸네일 색인도 다시
+      S.boardAt = Date.now();
+      snapSave_();                              // 다음에 열 때 이 카드로 바로 그린다
     } catch (e) {
       toast(e.message);
       if (!S.boardAll) {
@@ -2384,7 +2417,7 @@ async function loadBoard(force) {
  * 수십 초 걸려 화면이 멈춘 것처럼 보였다. 필터는 이미 내려온 카드 배열을 자르는 일이므로
  * 서버가 필요 없다 — 새 데이터는 「🔄 새로고침」을 눌렀을 때만 받는다.
  */
-function applyBoardFilter() {
+function applyBoardFilter(quiet) {
   const all = (S.boardAll && S.boardAll.rows) || [];
   const rows = all.filter(r => cardMatches_(r, S.filter));
   S.board = {
@@ -2393,7 +2426,7 @@ function applyBoardFilter() {
     cached: all.length, local: true,
     truncated: !!(S.boardAll && S.boardAll.truncated)
   };
-  if (S.tab === 'board') render();
+  if (!quiet && S.tab === 'board') render();
 }
 
 /** 서버 `apiBoard` 의 조건과 **같은 규칙**을 카드 필드로 옮긴 것 — 두 곳이 갈라지면 테스트가 잡는다. */
@@ -2640,48 +2673,250 @@ function alertWatchStart_() {
   if (typeof setInterval === 'function') AW.timer = setInterval(alertTick_, ALERT_POLL_MS);
 }
 
-async function refresh() {
+/* ═══════════════════════════════════════════════════════════════════════
+   첫 화면 — 직전 값을 먼저 그리고, 서버는 한 번만 부른다 (2026-11-30)
+
+   실측(대표님 지시 #41147·#41182): 첫 화면이 **19~21초** 뒤에 떴다. 원인은 두 가지였다.
+     · 화면 하나에 GAS 왕복이 10번, 그중 apiHome 한 번이 6.3~9.2초(상품마스터를 한 요청에서 6~7번 읽음)
+     · 받을 때까지 화면이 '불러오는 중…' 으로 비어 있었다
+   지금:
+     ① 직전에 받아 둔 응답(localStorage 스냅숏)으로 **먼저 그린다** — 서버 왕복 0회
+     ② 서버는 `apiBoot` **한 번**(Perf.gs)만 부르고, 값이 달라졌을 때만 화면을 갈아 끼운다
+     ③ 상품 카드는 30건 먼저 → 나머지는 다음 프레임 청크(mountBoardList_)
+
+   보안(지키는 선):
+     · 스냅숏은 **접근 키가 확인된 응답만** 저장한다(키가 없거나 실패하면 저장하지 않는다).
+     · 지금 키의 지문(keyTag)이 저장된 지문과 **같을 때만** 그린다 — 다른 키·빈 키로 열면
+       스냅숏을 쓰지 않고 종전처럼 키 게이트/새 조회로 간다.
+     · 쓰기 잠금(versionGate)은 스냅숏으로 **열지 않는다**. 서버가 판(ns-webapp/2)을 확인해 줄
+       때까지 writeBlocked_ 가 쓰기를 잠근 채로 둔다 — 낡은 화면으로 시트를 고치지 않는다.
+     · 서버가 bad_key 를 주면 스냅숏을 지우고 키 게이트로 돌아간다.
+   ═══════════════════════════════════════════════════════════════════════ */
+const SNAP_KEY = 'snm_snap_v1';
+const SNAP_MAX_AGE_MS = 24 * 60 * 60 * 1000;   // 하루 지난 스냅숏은 그리지 않는다(스탬프는 함께 보여 준다)
+
+/** 키 지문 — 저장된 스냅숏이 '이 키로 받은 값'인지 확인하는 데만 쓴다(키 자체는 이미 localStorage 에 있다). */
+function keyTag_(k) {
+  let h = 5381;
+  const s = String(k || '');
+  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return h.toString(36) + ':' + s.length;
+}
+
+function snapLoad_() {
+  if (!S.key) return null;
+  try {
+    const o = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null');
+    if (!o || !o.at || o.keyTag !== keyTag_(S.key)) return null;
+    if (Date.now() - Number(o.at) > SNAP_MAX_AGE_MS) return null;
+    return o;
+  } catch (e) { return null; }
+}
+function snapSave_() {
+  if (!S.key) return;
+  const base = {
+    keyTag: keyTag_(S.key), at: Date.now(), sig: S.sig || '',
+    home: S.home, alerts: S.alerts, money: S.money, settings: S.settings,
+    zones: S.zones, restock: S.restock, orderAlerts: S.orderAlerts, who: S.who,
+    af: S.af,
+    boardRows: (S.boardAll && S.boardAll.rows) || null,
+    boardStamp: (S.boardAll && S.boardAll.stamp) || '',
+    boardTruncated: !!(S.boardAll && S.boardAll.truncated),
+    boardAt: S.boardAt || 0
+  };
+  try {
+    localStorage.setItem(SNAP_KEY, JSON.stringify(base));
+  } catch (e) {
+    // 카드 316건이 커서 저장이 안 되는 브라우저도 있다 — 그때는 카드만 빼고 저장한다
+    // (나머지 화면이 즉시 뜨는 편이 낫다. 카드는 서버에서 받아 온다).
+    try { base.boardRows = null; localStorage.setItem(SNAP_KEY, JSON.stringify(base)); } catch (e2) { }
+  }
+}
+function snapClear_() { try { localStorage.removeItem(SNAP_KEY); } catch (e) { } }
+
+/** 서버 응답(apiBoot)을 상태에 넣는다. 각 값의 모양은 종전 API 그대로다. */
+function applyBoot_(d) {
+  const x = d || {};
+  S.versionGate = versionGate_(x.version);
+  S.zones = x.zones || S.zones;
+  S.home = x.home || S.home;
+  S.alerts = x.alerts || S.alerts;
+  S.money = x.money || S.money;
+  S.settings = x.settings || S.settings;
+  S.who = x.session || S.who;
+  S.restock = x.restock || S.restock;
+  S.orderAlerts = x.orderAlerts || S.orderAlerts;
+  if (x.board && x.board.rows) { S.boardAll = x.board; S.thumbIdx = null; }
+  const stampEl = document.getElementById('stamp');
+  if (stampEl && S.home && S.home.stamp) stampEl.textContent = S.home.stamp;
+}
+
+/** '달라졌나'를 싸게 보는 서명 — 같으면 화면을 다시 그리지 않는다(깜박임·프레임 낭비 방지).
+ *  스탬프(분 단위)는 넣지 않는다: 시간만 흘러도 '바뀐 것'이 되어 매번 다시 그리면 읽던 자리가 튄다.
+ *  대신 화면에 보이는 숫자와 카드 내용(행·판매가·마진·상태)을 지문으로 모아 비교한다.
+ */
+function bootSig_(d) {
+  const x = d || {}, k = (x.home && x.home.kpi) || {};
+  const rows = (x.board && x.board.rows) || [];
+  let bh = 5381;
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i] || {};
+    const s = (r.pid || '') + '|' + (r.sale || 0) + '|' + (r.ratePct === null || r.ratePct === undefined ? '' : r.ratePct)
+      + '|' + (r.status || '') + '|' + (r.alert || '') + '|' + (r.stock || '');
+    for (let j = 0; j < s.length; j++) bh = ((bh * 33) ^ s.charCodeAt(j)) >>> 0;
+  }
+  return [
+    k.total, k.live, k.urgent, k.warn, k.watch, k.normal, k.excluded,
+    k.outOfStock, k.partialStock, k.lowStock,
+    JSON.stringify((x.alerts && x.alerts.counts) || {}),
+    JSON.stringify((x.home && x.home.real) || {}),
+    JSON.stringify((x.home && x.home.analysis && x.home.analysis.totals) || {}),
+    JSON.stringify((x.restock && x.restock.counts) || {}),
+    JSON.stringify((x.orderAlerts && x.orderAlerts.counts) || {}),
+    rows.length, bh.toString(36)
+  ].join('|');
+}
+
+/** 서버 한 번 — 받아서 상태에 넣고, 스냅숏을 새로 저장한다. */
+async function fetchBoot_(opts) {
+  const d = await call('apiBoot', opts || { filter: S.af });
+  if (!d || d.ok !== true) throw new Error((d && d.error) || '서버 응답을 읽지 못했습니다');
+  const sig = bootSig_(d);
+  const changed = !S.sig || S.sig !== sig;
+  applyBoot_(d);
+  S.sig = sig;
+  applyBoardFilter(true);
+  snapSave_();
+  return { changed: changed, d: d };
+}
+
+function renderAccessDenied_() {
+  document.getElementById('main').innerHTML =
+    `<div class="card" style="border-color:#fecaca"><b>접근 권한이 없습니다</b>
+     <div class="muted" style="margin-top:6px">${esc(S.who && S.who.email || '(이메일 확인 불가)')}</div>
+     <div class="muted">허용 명단(스크립트 속성 ALLOWED_EMAILS)에 이 주소를 추가해야 열립니다.</div></div>`;
+}
+
+/** 첫 진입 — 캐시로 즉시 그리고, 서버 값은 뒤에서 받아 조용히 갈아 끼운다. */
+async function boot_() {
+  if (!S.key) { showKeyGate_(); return; }
+  S.tab = normalizeTab_(S.tab);
+  const snap = snapLoad_();
+  if (snap) {
+    S.home = snap.home; S.alerts = snap.alerts; S.money = snap.money; S.settings = snap.settings;
+    S.zones = snap.zones; S.restock = snap.restock; S.orderAlerts = snap.orderAlerts; S.who = snap.who;
+    if (snap.af) S.af = Object.assign({}, S.af, snap.af);
+    S.boardAt = snap.boardAt || 0;
+    if (snap.boardRows) {
+      S.boardAll = { ok: true, total: snap.boardRows.length, rows: snap.boardRows,
+        stamp: snap.boardStamp || '', truncated: !!snap.boardTruncated };
+    }
+    S.sig = snap.sig || '';
+    applyBoardFilter(true);
+    render();                                    // ← 여기까지 서버 왕복 0회(직전 값)
+    AW.lastTotal = alertTotal_(S.orderAlerts);
+    alertPaint_(S.orderAlerts);
+  }
+  await refreshFast_(!!snap);
+  refreshBoard_();          // 카드는 첫 그림 뒤에(스냅숏이 없으면 이때 채워진다)
+  alertWatchStart_();
+}
+
+/**
+ * 상품 카드 새로 받기 — 첫 그림 **뒤에** 따로 한 번(apiBoot 응답을 가볍게 두기 위해).
+ * 카드는 이미 localStorage 스냅숏으로 떠 있고, 여기서 최신 값으로 조용히 갈아 끼운다.
+ */
+let BOARD_BUSY = false;
+function boardRowsSig_(rows) {
+  const list = rows || [];
+  let h = 5381;
+  for (let i = 0; i < list.length; i++) {
+    const r = list[i] || {};
+    const t = (r.pid || '') + '|' + (r.sale || 0) + '|' + (r.ratePct === null || r.ratePct === undefined ? '' : r.ratePct)
+      + '|' + (r.status || '') + '|' + (r.alert || '') + '|' + (r.stock || '');
+    for (let j = 0; j < t.length; j++) h = ((h * 33) ^ t.charCodeAt(j)) >>> 0;
+  }
+  return list.length + ':' + h.toString(36);
+}
+async function refreshBoard_(force) {
+  if (!S.key || BOARD_BUSY) return;
+  const fresh = S.boardAt && (Date.now() - Number(S.boardAt) < 60000);   // 1분 안에 받았으면 건너뛴다
+  if (!force && S.boardAll && fresh) return;
+  BOARD_BUSY = true;
+  try {
+    const before = boardRowsSig_((S.boardAll && S.boardAll.rows) || []);
+    const b = await call('apiBoard', {});
+    if (!b || b.ok === false) return;
+    S.boardAll = b;
+    S.thumbIdx = null;
+    S.boardAt = Date.now();
+    applyBoardFilter(true);
+    snapSave_();
+    if (boardRowsSig_(b.rows) !== before && S.tab === 'board') render();
+  } catch (e) {
+    /* 보드는 다음 기회에 — 화면은 직전 카드로 계속 쓴다 */
+  } finally {
+    BOARD_BUSY = false;
+  }
+}
+
+/** 서버 새 값 — 조용히(quiet) 받아 달라졌을 때만 다시 그린다. */
+async function refreshFast_(quiet) {
   if (!S.key) { showKeyGate_(); return; }
   try {
-    // 영역 계약(Zones.gs)은 없어도 화면이 서야 한다 — 구 백엔드면 ZONE_FALLBACK 으로 그린다.
-    // 판 게이트를 먼저 정한다 — 결과가 나오기 전·실패해도 쓰기는 잠긴 채로 둔다(writeBlocked_)
+    const r = await fetchBoot_({ board: true, filter: S.af });
+    if (!S.who || S.who.allowed === false) { renderAccessDenied_(); return; }
+    if (!quiet || r.changed) render();
+    AW.lastTotal = alertTotal_(S.orderAlerts);
+    alertPaint_(S.orderAlerts);
+  } catch (e) {
+    const msg = String((e && e.message) || e);
+    if (/접근 키|bad_key|키가 확인/i.test(msg)) { snapClear_(); S.key = ''; showKeyGate_(); return; }
+    // 구 서버(재배포 전)면 apiBoot 가 없다 — 그때는 종전처럼 따로 불러 화면을 세운다.
+    if (/없는 API|no_route|not found/i.test(msg)) { await legacyRefresh_(); return; }
+    if (quiet) toast('새 값을 받지 못했습니다 — 화면은 직전 값입니다');
+    else document.getElementById('main').innerHTML = '<div class="empty">' + esc(msg) + '</div>';
+  }
+}
+
+/** 구 백엔드 폴백 — apiBoot 가 없는 서버에서도 화면이 서게(재배포 전 캐시된 새 화면 대비).
+ *  새 서버에서는 절대 타지 않는다(apiBoot 가 있으면 위 경로로 끝난다). */
+async function legacyRefresh_() {
+  try {
     S.versionGate = await call('apiVersion').then(r => versionGate_(r), e => versionGate_(null, e));
     const [zones, home, alerts, money, settings, who, restock, orderAlerts] = await Promise.all([
       call('apiZones').catch(() => null),
       call('apiHome', S.af), call('apiAlerts'), call('apiMoney'), call('apiSettings'), call('apiSession'),
-      call('apiRestock'),
-      // 알림은 없어도 화면이 서야 한다 — 구 서버(재배포 전)면 이 API 가 없어 null 로 남는다(거짓 0건 금지).
-      call('apiOrderAlerts').catch(() => null)
+      call('apiRestock'), call('apiOrderAlerts').catch(() => null)
     ]);
     S.zones = zones; S.home = home; S.alerts = alerts; S.money = money; S.settings = settings; S.who = who;
-    S.restock = restock;
-    S.orderAlerts = orderAlerts;
+    S.restock = restock; S.orderAlerts = orderAlerts; S.sig = '';
     S.tab = normalizeTab_(S.tab);
-    const stampEl = document.getElementById('stamp');
-    if (stampEl && home.stamp) stampEl.textContent = home.stamp;
-    if (!who.allowed) {
-      document.getElementById('main').innerHTML =
-        `<div class="card" style="border-color:#fecaca"><b>접근 권한이 없습니다</b>
-         <div class="muted" style="margin-top:6px">${esc(who.email || '(이메일 확인 불가)')}</div>
-         <div class="muted">허용 명단(스크립트 속성 ALLOWED_EMAILS)에 이 주소를 추가해야 열립니다.</div></div>`;
-      return;
-    }
-    await loadBoard(true);
+    if (!who || !who.allowed) { renderAccessDenied_(); return; }
+    S.boardAll = await call('apiBoard', {});
+    S.thumbIdx = null;
+    applyBoardFilter(true);
+    snapSave_();
     render();
-    // 자동 확인은 첫 화면이 다 그려진 뒤에 건다(처음 값은 이미 받아 두었다 — 바로 그린다).
-    alertWatchStart_();
-    AW.lastTotal = alertTotal_(S.orderAlerts);
-    alertPaint_(S.orderAlerts);
+    AW.lastTotal = alertTotal_(S.orderAlerts); alertPaint_(S.orderAlerts);
   } catch (e) {
     document.getElementById('main').innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
   }
 }
 
-/* 시작 */
+/** ↻ 새로고침 — 스냅숏을 버리고 서버에서 다시 받는다(사람이 누른 명시적 갱신). */
+async function refresh() {
+  if (!S.key) { showKeyGate_(); return; }
+  await refreshFast_(false);
+  await refreshBoard_(true);
+  toast('시트에서 다시 받았습니다');
+}
+
+/* 키 게이트 — 키가 없거나 틀렸을 때. 시트 데이터를 한 글자도 그리지 않는다. */
 function showKeyGate_() {
   document.getElementById('main').innerHTML =
     `<div class="card" style="max-width:420px;margin:40px auto"><b>접근 키가 필요합니다</b>
-     <div class="muted" style="margin:8px 0 10px">링크에 들어 있는 키가 없습니다. 받으신 키를 붙여 넣거나 키가 포함된 주소로 다시 열어 주세요.</div>
+     <div class="muted" style="margin:8px 0 10px">링크에 들어 있는 키가 없습니다. 받으신 키를 붙여넣거나 키가 포함된 주소로 다시 열어 주세요.</div>
      <input type="text" id="kgate" placeholder="접근 키 붙여넣기" autocomplete="off">
      <div style="margin-top:10px"><button class="btn primary" id="kgo">열기</button></div></div>`;
   document.getElementById('kgo').addEventListener('click', () => {
@@ -2689,12 +2924,10 @@ function showKeyGate_() {
     if (!v) return;
     try { localStorage.setItem('snm_key', v); } catch (e) { /* 저장 못해도 이번 실행은 된다 */ }
     S.key = v;
-    refresh();
+    boot_();
   });
   document.getElementById('kgate').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('kgo').click(); });
-}
-
-refresh();
+}boot_();
 </script>
 </body>
 </html>
