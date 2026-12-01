@@ -324,16 +324,58 @@
     .ab-item:hover{background:rgba(0,0,0,.28)}
     .ab-item .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .ab-meta{font-size:10.5px;opacity:.82}
+    /* ── 로그인 화면(2026-12-01) — 인증 전에는 영역·탭·알림·자동검증 띠를 아예 그리지 않는다.
+       데이터는 메인에 한 글자도 들어오지 않는다(서버도 로그인 전에는 아무것도 주지 않는다). ── */
+    body.locked #nav,body.locked #subtabs,body.locked #alertbar,body.locked #sysstrip,
+    body.locked #top .app-only{display:none !important}
+    body.locked #shell{display:flex;align-items:center;justify-content:center}
+    body.locked #main{flex:0 1 520px;overflow-y:auto;padding:16px}
+    body.locked #top{justify-content:center}
+    body.locked #top .grow{display:none}
+    .loginwrap{display:flex;align-items:center;justify-content:center;min-height:100%;padding:6px 0 18px}
+    .loginbox{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);
+      border-radius:18px;padding:26px 22px 20px;box-shadow:0 10px 30px rgba(15,23,42,.08)}
+    .loginbox .lg-mark{font-size:30px;line-height:1;margin-bottom:8px}
+    .loginbox h1{font-size:19px;margin:0 0 4px;letter-spacing:-.2px}
+    .loginbox .lg-sub{font-size:12px;color:var(--sub);margin:0 0 18px}
+    .loginbox .lg-lab{display:block;font-size:11.5px;color:var(--sub);margin:12px 0 5px;font-weight:700}
+    .loginbox input[type=text],.loginbox input[type=password]{width:100%;box-sizing:border-box;
+      padding:12px 13px;border:1px solid var(--line);border-radius:11px;font-size:15px;background:#fff;color:var(--ink)}
+    .loginbox input:focus{outline:2px solid #bfdbfe;border-color:var(--brand)}
+    .loginbox .lg-keep{display:flex;align-items:center;gap:7px;font-size:12px;color:#374151;margin:14px 0 4px}
+    .loginbox .lg-keep span{font-size:11px;color:var(--sub)}
+    .loginbox .lg-keep input{width:16px;height:16px;accent-color:var(--brand)}
+    .loginbox .lg-go{width:100%;margin-top:16px;padding:12px;font-size:15px;border-radius:11px}
+    .loginbox .lg-go[disabled]{opacity:.6;cursor:default}
+    .loginbox .lg-err{min-height:17px;font-size:12px;color:#b91c1c;margin-top:10px;line-height:1.5}
+    .loginbox .lg-info{font-size:12px;color:#166534;background:#f0fdf4;border:1px solid #bbf7d0;
+      border-radius:9px;padding:8px 10px;margin-top:10px;line-height:1.5}
+    .loginbox .lg-note{font-size:11px;color:var(--sub);line-height:1.6;margin:14px 0 0;
+      border-top:1px solid var(--line);padding-top:12px}
+    .loginbox .lg-tabs{display:flex;gap:6px;margin:0 0 14px;flex-wrap:wrap}
+    .loginbox .lg-tab{border:1px solid var(--line);background:#fff;color:#374151;border-radius:999px;
+      padding:5px 11px;font-size:12px;cursor:pointer}
+    .loginbox .lg-tab.on{background:var(--dark);border-color:var(--dark);color:#fff;font-weight:700}
+    #top .who{font-size:11.5px;opacity:.8;white-space:nowrap;max-width:38vw;overflow:hidden;text-overflow:ellipsis}
+    .utable td .btn{padding:4px 8px;font-size:11.5px;margin:1px 2px}
+    .utable select{padding:3px 6px;font-size:11.5px;border:1px solid var(--line);border-radius:8px;background:#fff}
+    .ustate{display:inline-block;font-size:10.5px;font-weight:700;border-radius:999px;padding:1px 8px}
+    .ustate.pending{background:#fef3c7;color:#92400e}
+    .ustate.active{background:#dcfce7;color:#166534}
+    .ustate.rejected{background:#f3f4f6;color:#6b7280}
+    .ustate.suspended{background:#fee2e2;color:#991b1b}
   </style>
 </head>
 <body>
 
 <div id="top">
   <span class="brand">🏷️ SNM 대표님 뷰</span>
+  <span class="who" id="who"></span>
   <span class="stamp" id="stamp">—</span>
   <span class="grow"></span>
-  <button onclick="refresh()">↻ 새로고침</button>
-  <button onclick="openSheet()">시트 열기</button>
+  <button class="app-only" onclick="refresh()">↻ 새로고침</button>
+  <button class="app-only" onclick="openSheet()">시트 열기</button>
+  <button class="app-only" id="lg-out" title="이 기기에서 로그아웃합니다" onclick="logout_()">로그아웃</button>
 </div>
 
 <!-- 실시간 신규주문·클레임 알림 바 — 30~60초마다 Alerts.gs apiOrderAlerts 를 조용히 확인한다.
@@ -364,7 +406,18 @@
 const S = {
   tab: 'home' || 'home',
   compact: false,
-  key: bootKey_(),
+  key: '',               // 로그인 세션 토큰(또는 시트 모달의 접근 키) — 주소에는 남지 않는다
+  authed: false,         // 로그인(또는 인증 불필요 배포) 확인 — false 면 화면은 로그인 카드다
+  authTag: '',           // 스냅숏 지문(서버가 준 값) — 다시 로그인해도 같은 지문이라 첫 화면이 남는다
+  authExp: 0,            // 토큰 만료(ms)
+  keep: false,           // '로그인 상태 유지'(30일 localStorage)
+  authMode: null,        // 서버가 알려 준 로그인 설정(아이디 칸 필요 여부 — 비밀은 오지 않는다)
+  preChallenge: null,    // 로그인 직전에 받아 둔 nonce(60초 안이면 다시 쓴다)
+  carriedKey: '',        // 주소에서 지운 ?k= — 로그인 칸을 채우는 데만 쓴다
+  authView: 'login',     // 로그인 카드의 화면: login | signup | setup(최초 관리자 등록)
+  me: null,              // 로그인한 사람 {id, name, role, tenant, markets} — 관리자 패널은 role 로 가른다
+  users: null,           // 관리자 패널이 받은 명단
+  usersAt: 0,
   home: null, board: null, cards: [], sel: null, alerts: null, money: null, settings: null,
   boardAll: null,   // 필터 전 상품 카드 전부 — 칩을 누를 때 이 메모리에서 바로 거른다(서버 재호출 없음)
   restock: null, restockWrite: null,
@@ -510,7 +563,9 @@ function zoneHead_() {
 
 // 시트를 고치는 함수는 서버에서 접근 키를 한 번 더 검사한다(Code.gs requireKey_).
 const WRITE_FNS = ['apiCreateProduct', 'apiSetStatus', 'apiRestockResume',
-  'apiOrderSetFields', 'apiOrderBulkApply', 'apiOrderColumnSettingsSave'];
+  'apiOrderSetFields', 'apiOrderBulkApply', 'apiOrderColumnSettingsSave',
+  // 관리자 화면(승인·권한·비밀번호 재설정)은 서버가 자격·권한을 다시 본다 — 키를 늘 함께 보낸다
+  'apiAuthUsers', 'apiAuthApprove', 'apiAuthRole', 'apiAuthTenant', 'apiAuthResetPassword'];
 
 // <q1-write-result>
 // Q1 — 서버가 돌려준 쓰기 결과(outcome·changed·warnings)를 카드 줄로 옮긴다. DOM 을 쓰지 않는 구간이라
@@ -650,30 +705,565 @@ function writeVerify_(r, title) {
 // 정적 화면(깃허브 등 다른 호스트) 빌드에서만 채워진다. 비어 있으면 GAS HtmlService 안에서 도는 화면이다.
 const STATIC_API = 'https://script.google.com/macros/s/AKfycbyO9e8PIFryQBmRv0OnaEE8WIjKAYtiC5q3X6JA-1J92tbVsgYZd1mdByb97t7_H_3x/exec';
 const STATIC_SHEET = 'https://docs.google.com/spreadsheets/d/1uFgaezgno7lhb-JLxl-RW0cBihVhPFzR1p7vLpNjwSo/edit';
+let LIVE_SHEET = '';               // 로그인 응답이 준 현재 시트 주소(사본 시트 시험에서 사본이 열린다)
+
+/* ───────────────────────────────────────────────────────────────
+   로그인 · 세션 (Auth.gs, 2026-12-01)
+
+   왜: 지금까지는 주소의 접근 키(?k=)가 곧 로그인이었다. 그 한 값이 방문 기록·스크린샷·
+       링크 공유·홈 화면 바로가기에 그대로 남았고, 만료도 로그아웃도 없었다.
+       이제 화면은 **서버 데이터를 한 번도 부르기 전에** 로그인 카드를 세우고,
+       서버가 검증해 준 세션 토큰으로만 데이터를 부른다.
+
+   지키는 선
+     · 로그인 전에는 시트 데이터를 부르지 않는다(설정 확인용 apiAuthChallenge 만).
+     · 비밀번호 원문은 **주소에 싣지 않는다** — 서버가 준 한 번짜리 nonce 로 만든 HMAC 증명을 보낸다.
+       증명을 만들 수 없는 브라우저(WebCrypto 없음)만 POST 본문에 원문을 담는다(주소 아님).
+     · 토큰은 메모리 + (이번 탭만 sessionStorage | '로그인 상태 유지' 30일 localStorage).
+       비밀번호는 어디에도 저장하지 않는다.
+     · 주소의 ?k= 는 읽자마자 지우고(scrubUrl_) 로그인 칸에만 마스크로 채워 둔다 — 받던 링크가
+       그대로 쓸 수 있게. 자동 로그인은 하지 않는다(한 번 누르게 한다).
+     · 로그아웃하면 토큰과 함께 이 브라우저의 화면 스냅숏도 지운다.
+   ─────────────────────────────────────────────────────────────── */
+const LOGIN_REQUIRED = 'true' !== 'false';
+const INJECTED_KEY = '';        // 시트 메뉴 모달·사이드바에서만 값이 있다(소유자 문맥)
+const AUTH_STORE = 'snm_auth_v1';
+const AUTH_MODE_STORE = 'snm_auth_mode';
+let LOGIN_BUSY = false;
+let LOCK_TIMER = null;
+
+/** 로그인 없이 화면을 쓸 수 있는가 — 요구하지 않는 배포(모달·'나만')는 카드를 띄우지 않는다. */
+function authReady_() { return !!S.authed || !!S.key || !LOGIN_REQUIRED; }
+
+/** 주소에 남은 비밀값을 즉시 지운다. 돌려주는 값은 **로그인 칸을 채우는 데만** 쓴다(자동 로그인 금지). */
+function scrubUrl_() {
+  let carried = '';
+  try {
+    const u = new URL(location.href);
+    let touched = false;
+    ['k', 't', 'token', 'password', 'pw'].forEach(n => {
+      if (!u.searchParams.has(n)) return;
+      if (n === 'k' && !carried) carried = (u.searchParams.get(n) || '').trim();
+      u.searchParams.delete(n);
+      touched = true;
+    });
+    if (touched) history.replaceState(null, '', u.pathname + (u.search || '') + u.hash);
+  } catch (e) { /* 옛 브라우저 — 주소를 못 고쳐도 화면은 로그인 카드로 간다 */ }
+  return carried;
+}
+
+function authClear_() {
+  const ls = authStore_(true), ss = authStore_(false);
+  [ss, ls].forEach(st => { if (st) { try { st.removeItem(AUTH_STORE); } catch (e) { } } });
+  if (ls) { try { ls.removeItem('snm_key'); } catch (e) { } }   // 옛 화면이 저장하던 접근 키
+}
+function authSave_(rec) {
+  authClear_();
+  if (!rec || !rec.t) return;
+  const st = authStore_(!!rec.keep), ls = authStore_(true);
+  if (st) { try { st.setItem(AUTH_STORE, JSON.stringify(rec)); } catch (e) { } }
+  if (ls) { try { ls.setItem(AUTH_MODE_STORE, JSON.stringify({ idRequired: !!(S.authMode && S.authMode.idRequired) })); } catch (e2) { } }
+}
+/** 저장소 — 시크릿 모드·옛 브라우저에서 접근 자체가 던질 수 있다(그때는 로그인 유지 없이 동작). */
+function authStore_(keep) {
+  try { return keep ? window.localStorage : window.sessionStorage; } catch (e) { return null; }
+}
+function authRestore_() {
+  const read = st => {
+    if (!st) return null;
+    try { return JSON.parse(st.getItem(AUTH_STORE) || 'null'); } catch (e) { return null; }
+  };
+  const a = read(authStore_(false)), b = read(authStore_(true));
+  const rec = !a ? b : (!b ? a : (Number(a.exp || 0) >= Number(b.exp || 0) ? a : b));
+  if (!rec || !rec.t) return null;
+  if (rec.exp && Date.now() > Number(rec.exp)) { authClear_(); return null; }
+  return rec;
+}
+
+/** 로그인 성공 — 토큰을 들고 첫 화면을 부른다(이 시점부터 서버 데이터를 받는다). */
+function authAccept_(r, keep) {
+  const o = r || {};
+  S.authed = true;
+  S.key = o.required === false ? '' : (o.token || '');
+  S.authTag = o.tag || '';
+  S.authExp = Number(o.exp) || 0;
+  S.keep = !!keep && !!S.key;
+  if (o.mode) S.authMode = o.mode;
+  if (o.who) S.me = o.who;
+  if (o.sheetUrl) LIVE_SHEET = String(o.sheetUrl);
+  whoPaint_();
+  authSave_(S.key ? { t: S.key, exp: S.authExp, tag: S.authTag, keep: S.keep } : null);
+  document.body.classList.remove('locked');
+  if (LOCK_TIMER) { clearInterval(LOCK_TIMER); LOCK_TIMER = null; }
+  S.versionGate = null;
+  S.sig = '';
+  boot_();
+}
+
+/** 로그아웃·세션 만료 뒤 정리 — 토큰·스냅숏·감시 타이머·메모리 상태를 모두 비운다. */
+function authForget_() {
+  authClear_();
+  snapClear_();
+  if (LOCK_TIMER) { clearInterval(LOCK_TIMER); LOCK_TIMER = null; }
+  if (AW.timer) { clearInterval(AW.timer); AW.timer = null; }
+  if (verifyWatchStart_.timer) { clearInterval(verifyWatchStart_.timer); verifyWatchStart_.timer = null; }
+  S.key = ''; S.authed = false; S.authTag = ''; S.authExp = 0; S.sig = ''; S.versionGate = null;
+  S.home = null; S.board = null; S.boardAll = null; S.cards = []; S.sel = null;
+  S.alerts = null; S.money = null; S.settings = null; S.restock = null; S.orders = null;
+  S.orderAlerts = null; S.vstatus = null; S.who = null; S.zones = null; S.thumbIdx = null;
+  S.orderDetail = null; S.orderRow = null; S.orderOpen = null;
+  S.me = null; S.users = null; S.usersAt = 0;
+  ['alertbar', 'sysstrip', 'nav-zones', 'nav-tabs', 'subtabs'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.innerHTML = '';
+  });
+  whoPaint_();
+}
 
 /**
- * 접근 키 — GAS 가 그려 준 화면에서는 서버가 넣어 준 값을, 정적 화면에서는 주소(?k=)나
- * 브라우저 저장값(localStorage)을 쓴다. 한 번 열면 홈 화면 바로가기로 다시 열어도 키가 남는다.
+ * 저장된 토큰이 아직 살아 있는지 서버에 한 번 물어본다 — boot_ 와 **동시에**(첫 화면을 늦추지 않는다).
+ * 만료·폐기면 로그인 카드로 돌리고 이유를 말한다(빈 화면·거짓 0건으로 두지 않는다).
  */
-function bootKey_() {
-  const injected = '';
-  if (injected) return injected;
+async function authCheck_() {
+  if (!S.key || !LOGIN_REQUIRED) return;
   try {
-    const q = new URLSearchParams(location.search).get('k');
-    if (q && q.trim()) { localStorage.setItem('snm_key', q.trim()); return q.trim(); }
-    return (localStorage.getItem('snm_key') || '').trim();
-  } catch (e) { return ''; }
+    const r = await authCall_('apiAuthSession', S.key);
+    if (!r || r.ok !== true || r.authed === true) {
+      if (r && r.ok === true && r.tag) S.authTag = r.tag;      // 세대가 바뀌면 스냅숏 지문도 바뀐다
+    if (r && r.ok === true && r.who) { S.me = r.who; whoPaint_(); }
+      return;
+    }
+    if (r.reason === 'expired' || r.reason === 'revoked') {
+      authForget_();
+      showLogin_({ reason: r.reason === 'expired'
+        ? '로그인 시간이 끝났습니다(12시간). 다시 로그인해 주세요.'
+        : '로그인이 해제되었습니다. 다시 로그인해 주세요.' });
+    }
+  } catch (e) { /* 확인은 덤 — 실패는 boot_ 의 bad_key 경로가 처리한다 */ }
+}
+
+/** 상단에 누구로 들어왔는지 — 관리자면 표시를 붙인다. */
+function whoPaint_() {
+  const el = document.getElementById('who');
+  if (!el) return;
+  const m = S.me || {};
+  el.textContent = m.name ? (m.name + (m.role === 'admin' ? ' · 관리자' : '')) : '';
+  el.title = m.id ? (m.id + ' · ' + (m.tenant || '')) : '';
+}
+
+/** 관리자인가 — 화면에서 관리자 패널을 가리는 데만 쓴다(서버가 다시 검사한다). */
+function isAdmin_() { return !!(S.me && S.me.role === 'admin'); }
+
+/** 로그아웃 — 두 번 눌러 확인한다(폰에서 새로고침 옆이라 잘못 누르기 쉽다). */
+function logout_() {
+  const b = document.getElementById('lg-out');
+  if (b && b.dataset.armed !== '1') {
+    b.dataset.armed = '1'; b.textContent = '로그아웃 확인';
+    setTimeout(() => { const x = document.getElementById('lg-out'); if (x) { x.dataset.armed = ''; x.textContent = '로그아웃'; } }, 4000);
+    return;
+  }
+  if (b) { b.dataset.armed = ''; b.textContent = '로그아웃'; }
+  authCall_('apiAuthLogout', {}).catch(() => { });   // 서버는 지울 것이 없다(서명 토큰) — 기기 저장값이 열쇠다
+  authForget_();
+  showLogin_({ reason: '로그아웃했습니다. 다시 로그인해 주세요.' });
+}
+
+/** 로그인 요청 — 응답 코드를 그대로 보려고 call() 대신 이 길로만 다닌다(문은 call() 과 같다). */
+function authCall_(fn, arg) {
+  const a = arg === undefined ? [] : [arg];
+  const base = apiBase_();
+  if (!base) {
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      return Promise.reject(new Error('서버 주소를 찾지 못했습니다. 화면을 다시 열어 주세요.'));
+    }
+    return new Promise((res, rej) => {
+      google.script.run.withSuccessHandler(res)
+        .withFailureHandler(e => rej(new Error(e && e.message ? e.message : String(e))))[fn].apply(null, a);
+    });
+  }
+  if (arg && typeof arg.password === 'string') {
+    // 원문 비밀번호는 주소에 싣지 않는다 — 본문(text/plain: 사전요청 없음)으로만 보낸다
+    return fetch(base, {
+      method: 'POST', cache: 'no-store',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ api: fn, k: '', a: a })
+    }).then(r => r.text()).then(readAuthJson_);
+  }
+  const url = base + '?api=' + encodeURIComponent(fn) + '&k=&a=' + encodeURIComponent(JSON.stringify(a));
+  return fetch(url, { cache: 'no-store' }).then(r => r.text()).then(readAuthJson_);
+}
+function readAuthJson_(t) {
+  try { return JSON.parse(t); } catch (e) { throw new Error('서버 응답을 읽지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); }
+}
+function hexBytes_(u8) {
+  let s = '';
+  for (let i = 0; i < u8.length; i++) s += (u8[i] < 16 ? '0' : '') + u8[i].toString(16);
+  return s;
+}
+
+/**
+ * 로그인 증명 — HMAC(비밀번호, 서버가 준 nonce). 비밀번호가 주소·본문에 그대로 흐르지 않게 한다.
+ * WebCrypto 가 없는 브라우저면 null 을 주고, 부르는 쪽이 원문 경로(POST 본문)로 간다.
+ */
+async function authProof_(pw) {
+  const subtle = (typeof crypto !== 'undefined' && crypto && crypto.subtle) ? crypto.subtle : null;
+  if (!subtle || typeof TextEncoder === 'undefined') return null;
+  let ch = S.preChallenge;
+  if (!ch || !ch.nonce || (Date.now() - Number(ch.at || 0)) > 60000) {
+    ch = await authCall_('apiAuthChallenge', {});
+    if (!ch || ch.ok !== true || !ch.nonce) throw new Error((ch && ch.error) || '서버에 연결하지 못했습니다');
+    if (ch.mode) S.authMode = ch.mode;
+  }
+  S.preChallenge = null;
+  const enc = new TextEncoder();
+  const key = await subtle.importKey('raw', enc.encode(String(pw)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await subtle.sign('HMAC', key, enc.encode(ch.nonce));
+  return { nonce: ch.nonce, proof: hexBytes_(new Uint8Array(sig)) };
+}
+
+function lastMode_() {
+  const ls = authStore_(true);
+  if (!ls) return {};
+  try { return JSON.parse(ls.getItem(AUTH_MODE_STORE) || 'null') || {}; } catch (e) { return {}; }
+}
+
+/** 로그인 카드 — 시트 데이터를 한 글자도 그리지 않는다. 화면은 login | key | signup | setup 네 가지. */
+function showLogin_(opts) {
+  const o = opts || {};
+  if (o.view) S.authView = o.view;
+  else if (S.authView === 'signup' || S.authView === 'setup') S.authView = 'login';
+  if (document.body.classList.contains('locked')) {
+    paintLogin_(o, true);
+    authModeLoad_(o);
+    return;
+  }
+  authForget_();
+  document.body.classList.add('locked');
+  paintLogin_(o, false);
+  authModeLoad_(o);
+}
+
+/**
+ * 서버에 **설정만** 물어 카드를 다시 그린다 — 회원이 있는지(최초 관리자 등록 안내), 승인 대기가 있는지.
+ * 시트는 읽지 않는다(apiAuthChallenge 는 시트 읽기 0회).
+ */
+async function authModeLoad_(o) {
+  if (!LOGIN_REQUIRED) return;
+  try {
+    const ch = await authCall_('apiAuthChallenge', {});
+    if (ch && ch.ok === true) {
+      S.authMode = ch.mode || S.authMode;
+      S.preChallenge = { nonce: ch.nonce, at: Date.now() };
+    }
+  } catch (e) { /* 설정을 못 받아도 기본 카드로 쓴다 */ }
+  if (!document.body.classList.contains('locked') || LOGIN_BUSY) return;
+  if (!document.getElementById('lg-go')) return;        // 안내 카드(가입 신청 완료 등) 위에 덮지 않는다
+  paintLogin_(o || {}, true);
+}
+
+function lgVal_(id) {
+  const el = document.getElementById(id);
+  return el ? String(el.value || '') : '';
+}
+
+/** 화면 사이를 옮길 때 입력값을 잃지 않게 — 같은 카드 안에서만 값이 산다. */
+function lgSetView_(view) {
+  const pw = lgVal_('lg-pw'), id = lgVal_('lg-id'), name = lgVal_('lg-name');
+  S.authView = view;
+  paintLogin_({}, false);
+  if (id && document.getElementById('lg-id')) document.getElementById('lg-id').value = id;
+  if (name && document.getElementById('lg-name')) document.getElementById('lg-name').value = name;
+  if (pw && document.getElementById('lg-pw')) document.getElementById('lg-pw').value = pw;
+}
+
+function lgField_(id, label, type, value, extra) {
+  return `<label class="lg-lab" for="${id}">${esc(label)}</label>
+      <input id="${id}" type="${type}" value="${esc(value || '')}" autocomplete="${type === 'password' ? 'current-password' : 'username'}"
+        autocapitalize="off" spellcheck="false" ${extra || ''}>`;
+}
+
+function paintLogin_(o, keepValues) {
+  const main = document.getElementById('main');
+  if (!main) return;
+  const mode = S.authMode || lastMode_() || {};
+  const view = mode.needsSetup && S.authView === 'login' ? 'setup' : S.authView;
+  const pwNow = keepValues ? lgVal_('lg-pw') : (o.prefill || '');
+  const idNow = keepValues ? lgVal_('lg-id') : '';
+  const nameNow = keepValues ? lgVal_('lg-name') : '';
+  const pw2Now = keepValues ? lgVal_('lg-pw2') : '';
+  const keyNow = keepValues ? lgVal_('lg-key') : (o.prefill || '');
+  const keepNow = keepValues ? !!(document.getElementById('lg-keep') || {}).checked : true;
+  const tab = (v, label) => `<button type="button" class="lg-tab${S.authView === v ? ' on' : ''}" data-view="${v}">${esc(label)}</button>`;
+
+  let head = 'SNM 대표님 뷰';
+  let sub = '에스엔엠글로벌 · 후쿠오카후야 운영 대장';
+  let fields = '';
+  let button = '로그인';
+  let foot = '';
+
+  if (view === 'setup') {
+    head = '최초 관리자 등록';
+    sub = '아직 계정이 없습니다. 대표님 계정을 먼저 만듭니다.';
+    fields = lgField_('lg-id', '관리자 아이디', 'text', idNow, 'placeholder="영문·숫자 3~20자"')
+      + lgField_('lg-name', '이름', 'text', nameNow, 'placeholder="예: 조상문"')
+      + lgField_('lg-pw', '비밀번호', 'password', pwNow, 'placeholder="8자 이상"')
+      + lgField_('lg-pw2', '비밀번호 확인', 'password', pw2Now, '')
+      + lgField_('lg-key', '관리자 열쇠 (접근 키 또는 긴급 비밀번호)', 'password', keyNow, 'placeholder="받으신 접근 키"');
+    button = '관리자 계정 만들기';
+    foot = '<p class="lg-note">이 화면은 계정이 하나도 없을 때만 나옵니다. 받으신 접근 키(또는 정한 긴급 비밀번호)를 함께 넣어야 아무나 관리자를 선점하지 못합니다. 관리자 열쇠는 코드·시트에 저장된 기본값이 없습니다.</p>';
+  } else if (view === 'signup') {
+    head = '회원가입 신청';
+    sub = '관리자(대표)가 승인하면 로그인할 수 있습니다.';
+    fields = lgField_('lg-id', '아이디', 'text', idNow, 'placeholder="영문·숫자 3~20자"')
+      + lgField_('lg-name', '이름', 'text', nameNow, 'placeholder="예: 오수민"')
+      + lgField_('lg-pw', '비밀번호', 'password', pwNow, 'placeholder="8자 이상"')
+      + lgField_('lg-pw2', '비밀번호 확인', 'password', pw2Now, '');
+    button = '가입 신청';
+    foot = '<p class="lg-note">비밀번호는 솔트 있는 해시(PBKDF2-SHA256)로만 저장되고 원문은 어디에도 남지 않습니다. 신청 뒤 대표님이 승인해야 로그인됩니다.</p>';
+  } else if (view === 'key') {
+    head = '긴급 열쇠로 열기';
+    sub = '계정 없이 접근 키(또는 정한 긴급 비밀번호)로 들어갑니다.';
+    fields = (mode.idRequired ? lgField_('lg-id', '아이디', 'text', idNow, '') : '')
+      + lgField_('lg-pw', '접근 키 · 비밀번호', 'password', pwNow, 'placeholder="접근 키를 붙여넣으세요"');
+    button = '열기';
+    foot = '<p class="lg-note">긴급 열쇠는 관리자 권한입니다. 평소에는 계정으로 로그인하고, 이 칸은 잠금 사고 때만 쓰세요.</p>';
+  } else {
+    head = 'SNM 대표님 뷰';
+    sub = '에스엔엠글로벌 · 후쿠오카후야 운영 대장';
+    fields = lgField_('lg-id', '아이디', 'text', idNow, 'placeholder="아이디"')
+      + lgField_('lg-pw', '비밀번호', 'password', pwNow, 'placeholder="비밀번호"')
+      + `<label class="lg-keep"><input type="checkbox" id="lg-keep"${keepNow ? ' checked' : ''}>
+        이 기기에서 로그인 상태 유지 <span>30일</span></label>`;
+    foot = `<p class="lg-note">계정이 없으면 <b>회원가입</b>으로 신청하고 대표님 승인을 받으세요.
+      비밀번호를 잊었으면 관리자에게 재설정을 요청하세요.</p>`;
+  }
+
+  const tabs = view === 'setup'
+    ? `<div class="lg-tabs"><span class="lg-tab on" style="cursor:default">최초 관리자 등록</span></div>`
+    : (view === 'login' || view === 'key')
+      ? `<div class="lg-tabs">${tab('login', '로그인')}${tab('key', '긴급 열쇠')}${
+          mode.needsSetup ? '' : `<button type="button" class="lg-tab" data-view="signup">회원가입</button>`}</div>`
+      : `<div class="lg-tabs"><button type="button" class="lg-tab" data-view="login">← 로그인으로</button></div>`;
+
+  main.innerHTML = `
+    <div class="loginwrap"><div class="loginbox">
+      <div class="lg-mark">🏷️</div>
+      <h1>${esc(head)}</h1>
+      <p class="lg-sub">${esc(sub)}</p>
+      ${tabs}
+      ${fields}
+      <button class="btn primary lg-go" id="lg-go" type="button">${esc(button)}</button>
+      <div class="lg-err" id="lg-err" role="alert">${esc(o.reason || '')}</div>
+      ${(!keepValues && o.prefill && (view === 'key')) ? '<div class="lg-info">받으신 링크의 키를 채워 두었습니다 — <b>열기</b>만 누르면 됩니다.</div>' : ''}
+      ${(!keepValues && o.prefill && (view === 'setup')) ? '<div class="lg-info">받으신 링크의 접근 키를 「관리자 열쇠」 칸에 채워 두었습니다.</div>' : ''}
+      ${mode.pending ? `<div class="lg-info">승인 대기 중인 가입 신청이 ${Number(mode.pending)}건 있습니다 — 관리자 승인 뒤 로그인됩니다.</div>` : ''}
+      ${foot}
+    </div></div>`;
+
+  const go = document.getElementById('lg-go');
+  if (go) go.addEventListener('click', view === 'signup' ? signupSubmit_ : (view === 'setup' ? setupSubmit_ : loginSubmit_));
+  ['lg-id', 'lg-pw', 'lg-pw2', 'lg-name', 'lg-key'].forEach(fid => {
+    const el = document.getElementById(fid);
+    if (!el) return;
+    el.addEventListener('keydown', e => { if (e.key === 'Enter') { const b = document.getElementById('lg-go'); if (b) b.click(); } });
+  });
+  const focus = document.getElementById('lg-id') || document.getElementById('lg-pw');
+  try { if (focus) focus.focus(); } catch (e) { }
+  document.querySelectorAll('.lg-tab').forEach(b => {
+    b.addEventListener('click', () => lgSetView_(b.getAttribute('data-view')));
+  });
+}
+
+/** 로그인 뒤·만료 뒤 — 카드 대신 짧은 안내 한 장(가입 신청 완료 등). */
+function paintNotice_(title, body, action) {
+  const main = document.getElementById('main');
+  if (!main) return;
+  document.body.classList.add('locked');
+  main.innerHTML = `
+    <div class="loginwrap"><div class="loginbox">
+      <div class="lg-mark">✅</div>
+      <h1>${esc(title)}</h1>
+      <p class="lg-sub" style="margin-bottom:6px">${esc(body)}</p>
+      <button class="btn primary lg-go" id="lg-back" type="button">${esc((action && action.label) || '로그인 화면으로')}</button>
+    </div></div>`;
+  const b = document.getElementById('lg-back');
+  if (b) b.addEventListener('click', () => { S.authView = 'login'; paintLogin_({}, false); authModeLoad_({}); });
+}
+
+function loginError_(msg, html) {
+  const el = document.getElementById('lg-err');
+  if (!el) return;
+  if (html) el.innerHTML = html;
+  else el.textContent = msg || '';
+}
+
+/** 잠금 — 남은 초를 1초씩 세며 버튼을 잠근다(새로고침해도 서버가 다시 잠근다). */
+function lockCountdown_(sec) {
+  let left = Math.max(0, Math.ceil(Number(sec) || 0));
+  if (LOCK_TIMER) clearInterval(LOCK_TIMER);
+  const paint = () => {
+    if (!document.body.classList.contains('locked')) { clearInterval(LOCK_TIMER); LOCK_TIMER = null; return; }
+    const b = document.getElementById('lg-go');
+    if (left <= 0) {
+      clearInterval(LOCK_TIMER); LOCK_TIMER = null;
+      if (b) { b.disabled = false; b.textContent = '로그인'; }
+      loginError_('다시 시도할 수 있습니다.');
+      return;
+    }
+    if (b) { b.disabled = true; b.textContent = '잠김 ' + left + '초'; }
+    loginError_('연속 실패가 많아 잠시 잠겼습니다. ' + left + '초 뒤 다시 시도해 주세요.');
+    left--;
+  };
+  paint();
+  if (typeof setInterval === 'function') LOCK_TIMER = setInterval(paint, 1000);
+}
+
+/** 로그인·가입 응답의 실패 이유를 사람 말로. */
+const AUTH_FAIL_TEXT = {
+  bad_login: '아이디 또는 비밀번호가 맞지 않습니다.',
+  bad_password: '비밀번호가 맞지 않습니다.',
+  bad_id: '아이디가 맞지 않습니다.',
+  pending: '아직 관리자 승인이 없습니다 — 승인 뒤에 로그인할 수 있습니다.',
+  rejected: '가입이 거절된 계정입니다. 관리자에게 문의하세요.',
+  suspended: '사용이 중지된 계정입니다. 관리자에게 문의하세요.',
+  nonce: '로그인 요청이 만료되었습니다. 다시 눌러 주세요.',
+  missing: '비밀번호를 입력해 주세요.',
+  taken: '이미 쓰고 있는 아이디입니다.',
+  full: '계정 수 상한에 닿았습니다. 관리자에게 문의하세요.',
+  slow: '신청이 너무 잦습니다. 잠시 뒤 다시 시도해 주세요.',
+  no_admin: '아직 관리자 계정이 없습니다 — 「최초 관리자 등록」을 먼저 해 주세요.',
+  already: '이미 관리자 계정이 있습니다. 그 계정으로 로그인해 주세요.'
+};
+
+function loginFail_(r) {
+  const x = r || {};
+  if (x.code === 'locked' && Number(x.retryAfter) > 0) { lockCountdown_(x.retryAfter); return; }
+  const base = AUTH_FAIL_TEXT[x.code] || x.error || '로그인하지 못했습니다.';
+  const extra = (x.code === 'bad_login' || x.code === 'bad_password') && Number(x.attempts) >= 3
+    ? ' 여러 번 틀리면 잠시 잠깁니다.' : '';
+  loginError_(base + extra);
+}
+
+function friendlyAuthError_(e) {
+  const m = String((e && e.message) || e);
+  if (/없는 API|no_route|not found/i.test(m)) return '서버(GAS)가 이전 판입니다 — Auth.gs 를 함께 배포해야 로그인됩니다.';
+  if (/Failed to fetch|NetworkError|Load failed|network/i.test(m)) return '서버에 닿지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
+  return m;
+}
+
+/** 한 번의 제출 — 버튼 잠금·오류 표시·정리를 한 곳에서. */
+async function authSubmit_(label, work) {
+  if (LOGIN_BUSY) return;
+  LOGIN_BUSY = true;
+  const btn = document.getElementById('lg-go');
+  const was = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '확인 중…'; }
+  loginError_('');
+  try { await work(); }
+  catch (e) { loginError_(friendlyAuthError_(e)); }
+  finally {
+    LOGIN_BUSY = false;
+    if (document.body.classList.contains('locked')) {
+      const b = document.getElementById('lg-go');
+      if (b && !LOCK_TIMER) { b.disabled = false; b.textContent = was || label; }
+    }
+  }
+}
+
+async function loginSubmit_() {
+  const pw = lgVal_('lg-pw');
+  const id = lgVal_('lg-id');
+  const keepEl = document.getElementById('lg-keep');
+  const keep = keepEl ? !!keepEl.checked : true;
+  const isKey = S.authView === 'key';
+  if (!pw) { loginError_('비밀번호를 입력해 주세요.'); return; }
+  if (!isKey && !id) { loginError_('아이디를 입력해 주세요.'); return; }
+  await authSubmit_('로그인', async () => {
+    let r = null;
+    if (isKey) {
+      // 긴급 열쇠 — 원문을 주소에 싣지 않도록 nonce 증명으로 보낸다(증명을 못 만들면 본문).
+      const body = { id: id, keep: keep };
+      const proof = await authProof_(pw).catch(() => null);
+      if (proof) {
+        body.nonce = proof.nonce; body.proof = proof.proof;
+        r = await authCall_('apiAuthLogin', body);
+        if (r && r.code === 'nonce') {
+          const p2 = await authProof_(pw).catch(() => null);
+          if (p2) r = await authCall_('apiAuthLogin', Object.assign({}, body, { nonce: p2.nonce, proof: p2.proof }));
+        }
+      }
+      if (!proof) r = await authCall_('apiAuthLogin', Object.assign({}, body, { password: pw }));
+    } else {
+      // 회원 — 비밀번호는 POST 본문(text/plain)으로만 간다. 서버가 PBKDF2 해시로 대조한다.
+      r = await authCall_('apiAuthLogin', { id: id, password: pw, keep: keep });
+    }
+    if (!r || r.ok !== true) { loginFail_(r); return; }
+    authAccept_(r, keep);
+  });
+}
+
+async function signupSubmit_() {
+  const id = lgVal_('lg-id'), name = lgVal_('lg-name'), pw = lgVal_('lg-pw'), pw2 = lgVal_('lg-pw2');
+  if (!id) { loginError_('아이디를 입력해 주세요.'); return; }
+  if (pw.length < 8) { loginError_('비밀번호는 8자 이상이어야 합니다.'); return; }
+  if (pw !== pw2) { loginError_('비밀번호 확인이 다릅니다.'); return; }
+  await authSubmit_('가입 신청', async () => {
+    const r = await authCall_('apiAuthSignup', { id: id, name: name, password: pw });
+    if (!r || r.ok !== true) { loginFail_(r); return; }
+    S.authView = 'login';
+    S.authMode = null;                                    // 다음 카드에서 신규 대기 건수를 다시 읽는다
+    paintNotice_('가입 신청을 받았습니다', r.note || '관리자 승인 뒤에 로그인할 수 있습니다.');
+  });
+}
+
+async function setupSubmit_() {
+  const id = lgVal_('lg-id'), name = lgVal_('lg-name');
+  const pw = lgVal_('lg-pw'), pw2 = lgVal_('lg-pw2'), key = lgVal_('lg-key');
+  if (!id) { loginError_('관리자 아이디를 입력해 주세요.'); return; }
+  if (pw.length < 8) { loginError_('비밀번호는 8자 이상이어야 합니다.'); return; }
+  if (pw !== pw2) { loginError_('비밀번호 확인이 다릅니다.'); return; }
+  if (!key) { loginError_('관리자 열쇠(접근 키)를 입력해 주세요.'); return; }
+  await authSubmit_('관리자 계정 만들기', async () => {
+    const r = await authCall_('apiAuthSetup', { id: id, name: name, password: pw, password2: pw2, key: key });
+    if (!r || r.ok !== true) { loginFail_(r); return; }
+    // 만든 뒤 바로 로그인 — 두 번 입력시키지 않는다.
+    const lr = await authCall_('apiAuthLogin', { id: id, password: pw, keep: true });
+    if (lr && lr.ok === true) { authAccept_(lr, true); return; }
+    S.authView = 'login';
+    paintNotice_('관리자 계정을 만들었습니다', '이제 그 아이디·비밀번호로 로그인하세요.');
+  });
 }
 
 /* ───────────────────────────────────────────────────────────────
-   서버 호출 — GAS HtmlService 안이면 google.script.run, 정적 화면이면 JSON API
+   서버 호출 — **한 문으로만** 나간다(apiTransport_).
+
+   · 정적 화면(폰의 실제 화면) → 정적 호스트가 아는 GAS /exec 주소
+   · GAS 가 그려 준 /exec 화면 → 같은 주소의 JSON API(`?api=…`) — 로그인 토큰이 여기서도 실제로 잠근다
+   · 시트 메뉴로 연 모달·사이드바 → google.script.run (그 문맥은 이미 구글 계정 소유자다)
+
+   왜 이렇게 바꿨나(2026-12-01): GAS 화면에서 google.script.run 으로 읽으면 **서버 함수를 자격 없이**
+   부르는 길이 열린다(브리지). 화면이 스스로 로그인 카드를 세워도 그 문으로는 잠기지 않는다.
+   같은 주소의 JSON API 로 보내면 읽기·쓰기가 모두 apiTransport_ 의 토큰/접근 키 검사를 지난다.
    ─────────────────────────────────────────────────────────────── */
+/** 이 화면이 데이터를 받아 올 문 — '' 이면 google.script.run(시트 모달). */
+function apiBase_() {
+  if (STATIC_API) return STATIC_API;
+  try {
+    if (INJECTED_KEY) return '';                       // 시트 메뉴 모달·사이드바
+    if (/\/macros\/s\/[^/]+\/(exec|dev)$/.test(location.pathname)) return location.origin + location.pathname;
+  } catch (e) { }
+  return '';
+}
+
 function call(fn) {
   const args = Array.prototype.slice.call(arguments, 1);
   const blocked = writeBlocked_(S.versionGate, fn, WRITE_FNS);   // 판이 맞기 전에는 쓰기를 보내지 않는다
   if (blocked) return Promise.reject(new Error(blocked));
   if (WRITE_FNS.indexOf(fn) >= 0) args.push(S.key);
-  if (typeof google !== 'undefined' && google.script && google.script.run) {
+  const base = apiBase_();
+  if (!base) {
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      return Promise.reject(new Error('서버 주소를 찾지 못했습니다. 화면을 다시 열어 주세요.'));
+    }
     return new Promise((res, rej) => {
       google.script.run
         .withSuccessHandler(res)
@@ -681,7 +1271,7 @@ function call(fn) {
         [fn].apply(null, args);
     });
   }
-  const url = STATIC_API + '?api=' + encodeURIComponent(fn)
+  const url = base + '?api=' + encodeURIComponent(fn)
     + '&k=' + encodeURIComponent(S.key)
     + '&a=' + encodeURIComponent(JSON.stringify(args))
     // `↻ 새로고침` 중이면 서버의 40초 캐시까지 건너뛴다(2026-11-30 #41617 — 즉시 갱신).
@@ -779,7 +1369,7 @@ function goZone(key) {
 }
 function openSheet() {
   // 서버가 넘긴 현재 스프레드시트 URL — 사본 시트에서 시험할 때 사본이 열린다(하드코딩 금지)
-  const url = STATIC_SHEET;
+  const url = LIVE_SHEET || STATIC_SHEET;
   if (url && url !== 'undefined') window.open(url, '_blank');
 }
 
@@ -2333,6 +2923,138 @@ function marketLink_(m) {
   return { state: state, tone: tone, memo: memo };
 }
 
+/* ───────────────────────────────────────────────────────────────
+   👤 사용자 관리(관리자 전용) — Auth.gs 의 회원 명단·승인 API 를 그린다.
+   비밀번호·해시는 서버가 내려 주지 않는다(내려올 자리도 없다). 승인/거절/중지와 사업자(테넌트)·권한만 다룬다.
+   ─────────────────────────────────────────────────────────────── */
+const USTATE_LABEL = { pending: '승인대기', active: '사용중', rejected: '거절', suspended: '중지' };
+const USTATE_ACT = {
+  pending: [['approve', '승인'], ['reject', '거절']],
+  active: [['suspend', '중지']],
+  suspended: [['activate', '다시 허용']],
+  rejected: [['approve', '승인으로 바꾸기']]
+};
+
+function usersCard_() {
+  if (!isAdmin_()) return '';
+  const me = S.me || {};
+  const d = S.users;
+  if (!d) {
+    return `<div class="card" style="margin-bottom:12px"><h2>👤 사용자 관리</h2>
+      <div class="muted">명단을 불러오는 중…</div></div>`;
+  }
+  if (d.ok === false) {
+    return `<div class="card" style="margin-bottom:12px;border-color:#fecaca"><h2>👤 사용자 관리</h2>
+      <div class="muted">명단을 읽지 못했습니다 — ${esc(d.error || '사유 없음')}</div></div>`;
+  }
+  const c = d.counts || {};
+  const rows = d.users || [];
+  const tenants = d.tenantsAll || [];
+  const sel = (u) => `<select data-uten="1" data-uid="${esc(u.userId)}" title="이 계정이 볼 사업자(테넌트)">${
+    (tenants.length ? tenants : [u.tenantId]).map(t =>
+      `<option value="${esc(t)}"${t === u.tenantId ? ' selected' : ''}>${esc(t)}</option>`).join('')
+    }</select>`;
+  return `
+  <div class="card" style="margin-bottom:12px">
+    <h2>👤 사용자 관리 <span class="muted">회원가입 신청을 승인해야 로그인됩니다 · 상한 ${Number(d.cap) || '-'}명</span></h2>
+    <div class="muted" style="margin:-4px 0 10px">
+      승인대기 <b>${Number(c.pending) || 0}</b> · 사용중 <b>${Number(c.active) || 0}</b> ·
+      중지 ${Number(c.suspended) || 0} · 거절 ${Number(c.rejected) || 0} ·
+      내 계정 <b>${esc(me.id || '긴급 열쇠')}</b> (${esc(me.tenant || '')})
+      <button class="btn" style="margin-left:8px" onclick="loadUsers(true)">↻ 명단 새로고침</button>
+    </div>
+    ${rows.length ? `<table class="rcard utable"><thead><tr>
+        <th>아이디</th><th>이름</th><th>상태</th><th>사업자(테넌트)</th><th>권한</th><th>최근 로그인</th><th>처리</th>
+      </tr></thead><tbody>
+      ${rows.map(u => `<tr>
+        <td data-l="아이디"><b>${esc(u.userId)}</b>${u.markets && u.markets.length ? `<div class="muted" style="font-size:10.5px">마켓 ${esc(u.markets.join('·'))}</div>` : ''}</td>
+        <td data-l="이름">${esc(u.name)}</td>
+        <td data-l="상태"><span class="ustate ${esc(u.state)}">${esc(USTATE_LABEL[u.state] || u.state)}</span></td>
+        <td data-l="사업자">${sel(u)}</td>
+        <td data-l="권한">${u.role === 'admin' ? '👑 관리자' : '일반'}</td>
+        <td data-l="최근 로그인">${esc(u.lastAt || '—')}</td>
+        <td data-l="처리">
+          ${(USTATE_ACT[u.state] || []).map(([act, label]) =>
+            `<button class="btn${act === 'approve' ? ' primary' : ''}" data-uact="${act}" data-uid="${esc(u.userId)}">${esc(label)}</button>`).join('')}
+          <button class="btn" data-uact="role" data-uid="${esc(u.userId)}" data-role="${u.role === 'admin' ? 'user' : 'admin'}">${
+            u.role === 'admin' ? '관리자 해제' : '관리자 지정'}</button>
+          <button class="btn" data-uact="reset" data-uid="${esc(u.userId)}">비밀번호 재설정</button>
+        </td></tr>`).join('')}
+    </tbody></table>` : '<div class="muted">아직 신청한 회원이 없습니다.</div>'}
+    <div class="muted" style="margin-top:8px;font-size:11.5px;line-height:1.7">
+      · 비밀번호는 솔트 있는 해시(PBKDF2-SHA256)로만 저장되고, 이 화면에도 API 응답에도 나오지 않습니다.<br>
+      · 사업자(테넌트)는 이 계정이 볼 데이터의 범위입니다 — 비우면 계정의 기본 사업자 전체. <b>지금은 저장·표시만</b> 하고
+        데이터 필터는 다음 단계입니다(README §🔐).<br>
+      · 승인 전 계정은 로그인되지 않고, 이미 로그인한 계정도 <b>중지하면 다음 요청부터</b> 끊깁니다.
+    </div>
+  </div>`;
+}
+
+async function loadUsers(force) {
+  if (!isAdmin_() || S.usersBusy) return;
+  if (S.users && !force && (Date.now() - Number(S.usersAt || 0)) < 20000) return;
+  S.usersBusy = true;
+  try {
+    const r = await call('apiAuthUsers');
+    S.users = (r && r.ok !== false) ? r : { ok: false, error: (r && r.error) || '명단을 읽지 못했습니다' };
+    S.usersAt = Date.now();
+  } catch (e) {
+    S.users = { ok: false, error: (e && e.message) || '명단을 읽지 못했습니다' };
+  } finally {
+    S.usersBusy = false;
+  }
+  if (S.tab === 'settings') render();
+}
+
+async function userAct_(id, action) {
+  if (!id || !action) return;
+  try {
+    await call('apiAuthApprove', { id: id, action: action });
+    toast((USTATE_LABEL[{ approve: 'active', activate: 'active', reject: 'rejected', suspend: 'suspended' }[action]] || action)
+      + ' 처리했습니다 — ' + id);
+  } catch (e) { toast('처리하지 못했습니다 — ' + ((e && e.message) || e)); }
+  await loadUsers(true);
+}
+
+async function userRole_(id, role) {
+  if (!id) return;
+  try { await call('apiAuthRole', { id: id, role: role }); toast(id + ' → ' + (role === 'admin' ? '관리자' : '일반')); }
+  catch (e) { toast('권한을 바꾸지 못했습니다 — ' + ((e && e.message) || e)); }
+  await loadUsers(true);
+}
+
+async function userTenant_(id, tenant) {
+  if (!id || !tenant) return;
+  try { await call('apiAuthTenant', { id: id, tenant: tenant }); toast(id + ' 사업자 → ' + tenant); }
+  catch (e) { toast('사업자를 바꾸지 못했습니다 — ' + ((e && e.message) || e)); }
+  await loadUsers(true);
+}
+
+async function userResetPw_(id) {
+  if (!id) return;
+  let pw = '';
+  try { pw = (typeof prompt === 'function' ? prompt(id + ' 님의 새 비밀번호(8자 이상)', '') : '') || ''; } catch (e) { pw = ''; }
+  if (!pw) return;
+  if (pw.length < 8) { toast('비밀번호는 8자 이상이어야 합니다'); return; }
+  try { await call('apiAuthResetPassword', { id: id, pw: pw }); toast(id + ' 비밀번호를 바꿨습니다 — 본인에게 알려 주세요'); }
+  catch (e) { toast('바꾸지 못했습니다 — ' + ((e && e.message) || e)); }
+}
+
+/** 사용자 관리 버튼·사업자 select — 한 곳에서 받는다(표를 다시 그려도 살아 있다). */
+document.addEventListener('click', e => {
+  const b = e.target && e.target.closest ? e.target.closest('[data-uact]') : null;
+  if (!b) return;
+  const id = b.getAttribute('data-uid'), act = b.getAttribute('data-uact');
+  if (act === 'role') userRole_(id, b.getAttribute('data-role'));
+  else if (act === 'reset') userResetPw_(id);
+  else userAct_(id, act);
+});
+document.addEventListener('change', e => {
+  const s = e.target && e.target.closest ? e.target.closest('[data-uten]') : null;
+  if (!s) return;
+  userTenant_(s.getAttribute('data-uid'), s.value);
+});
+
 function scrSettings() {
   const s = S.settings;
   if (!s) return '<div class="empty">불러오는 중…</div>';
@@ -2342,8 +3064,10 @@ function scrSettings() {
   const head = th.find(r => String(r[0] || '').trim() === '구분') || ['구분', '항목', '값', '단위', '적용 위치·근거'];
   const paras = th.filter(r => isPara(r) && String(r[0] || '').trim());
   const body = th.filter(r => r !== head && !isPara(r));
+  if (isAdmin_() && !S.users && !S.usersBusy) setTimeout(loadUsers, 0);   // 명단은 화면을 그린 뒤에 따로
   return `
   <h2>설정 · 기준</h2>
+  ${usersCard_()}
   <div class="card">
     <h2>💱 기준 환율 <span class="muted">설정_비용기준표 A63:C71 · 상품마스터 O열이 이 값을 참조</span></h2>
     <table class="rcard"><thead><tr><th>통화</th><th>이름</th><th>원화</th></tr></thead><tbody>
@@ -2919,7 +3643,10 @@ function alertWatchStart_() {
 const SNAP_KEY = 'snm_snap_v1';
 const SNAP_MAX_AGE_MS = 24 * 60 * 60 * 1000;   // 하루 지난 스냅숏은 그리지 않는다(스탬프는 함께 보여 준다)
 
-/** 키 지문 — 저장된 스냅숏이 '이 키로 받은 값'인지 확인하는 데만 쓴다(키 자체는 이미 localStorage 에 있다). */
+/** 저장된 스냅숏의 지문 — 서버가 준 authTag(다시 로그인해도 같다). 없으면 옛 방식(키 지문). */
+function snapTag_() { return S.authTag || keyTag_(S.key); }
+
+/** 옛 방식 지문 — 시트 모달(주입된 접근 키)에서만 쓰인다. */
 function keyTag_(k) {
   let h = 5381;
   const s = String(k || '');
@@ -2931,15 +3658,15 @@ function snapLoad_() {
   if (!S.key) return null;
   try {
     const o = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null');
-    if (!o || !o.at || o.keyTag !== keyTag_(S.key)) return null;
+    if (!o || !o.at || o.keyTag !== snapTag_()) return null;
     if (Date.now() - Number(o.at) > SNAP_MAX_AGE_MS) return null;
     return o;
   } catch (e) { return null; }
 }
 function snapSave_() {
-  if (!S.key) return;
+  if (!authReady_()) return;
   const base = {
-    keyTag: keyTag_(S.key), at: Date.now(), sig: S.sig || '',
+    keyTag: snapTag_(), at: Date.now(), sig: S.sig || '',
     home: S.home, alerts: S.alerts, money: S.money, settings: S.settings,
     zones: S.zones, restock: S.restock, orderAlerts: S.orderAlerts, who: S.who,
     af: S.af,
@@ -2968,6 +3695,7 @@ function applyBoot_(d) {
   S.money = x.money || S.money;
   S.settings = x.settings || S.settings;
   S.who = x.session || S.who;
+  if (S.who && S.who.who) { S.me = S.who.who; whoPaint_(); }
   S.restock = x.restock || S.restock;
   S.orderAlerts = x.orderAlerts || S.orderAlerts;
   if (x.board && x.board.rows) { S.boardAll = x.board; S.thumbIdx = null; }
@@ -3023,7 +3751,7 @@ function renderAccessDenied_() {
 
 /** 첫 진입 — 캐시로 즉시 그리고, 서버 값은 뒤에서 받아 조용히 갈아 끼운다. */
 async function boot_() {
-  if (!S.key) { showKeyGate_(); return; }
+  if (!authReady_()) { showLogin_(); return; }
   S.tab = normalizeTab_(S.tab);
   const snap = snapLoad_();
   if (snap) {
@@ -3088,7 +3816,7 @@ async function refreshBoard_(force) {
 
 /** 서버 새 값 — 조용히(quiet) 받아 달라졌을 때만 다시 그린다. */
 async function refreshFast_(quiet) {
-  if (!S.key) { showKeyGate_(); return; }
+  if (!authReady_()) { showLogin_(); return; }
   try {
     const r = await fetchBoot_({ board: true, filter: S.af });
     if (!S.who || S.who.allowed === false) { renderAccessDenied_(); return; }
@@ -3097,7 +3825,11 @@ async function refreshFast_(quiet) {
     alertPaint_(S.orderAlerts);
   } catch (e) {
     const msg = String((e && e.message) || e);
-    if (/접근 키|bad_key|키가 확인/i.test(msg)) { snapClear_(); S.key = ''; showKeyGate_(); return; }
+    if (/로그인이 확인|bad_key|접근 키|키가 확인/i.test(msg)) {
+      authForget_();
+      showLogin_({ reason: '로그인 시간이 끝났습니다. 다시 로그인해 주세요.' });
+      return;
+    }
     // 구 서버(재배포 전)면 apiBoot 가 없다 — 그때는 종전처럼 따로 불러 화면을 세운다.
     if (/없는 API|no_route|not found/i.test(msg)) { await legacyRefresh_(); return; }
     if (quiet) toast('새 값을 받지 못했습니다 — 화면은 직전 값입니다');
@@ -3143,7 +3875,7 @@ async function legacyRefresh_() {
  *  실패하면 직전 화면을 그대로 두고 사유만 알린다(빈 화면으로 만들지 않는다).
  */
 async function refresh() {
-  if (!S.key) { showKeyGate_(); return; }
+  if (!authReady_()) { showLogin_(); return; }
   if (S.refreshing) return;                       // 두 번 눌러도 요청은 한 번
   S.refreshing = true;
   S.fresh = true;
@@ -3165,22 +3897,30 @@ async function refresh() {
   }
 }
 
-/* 키 게이트 — 키가 없거나 틀렸을 때. 시트 데이터를 한 글자도 그리지 않는다. */
-function showKeyGate_() {
-  document.getElementById('main').innerHTML =
-    `<div class="card" style="max-width:420px;margin:40px auto"><b>접근 키가 필요합니다</b>
-     <div class="muted" style="margin:8px 0 10px">링크에 들어 있는 키가 없습니다. 받으신 키를 붙여넣거나 키가 포함된 주소로 다시 열어 주세요.</div>
-     <input type="text" id="kgate" placeholder="접근 키 붙여넣기" autocomplete="off">
-     <div style="margin-top:10px"><button class="btn primary" id="kgo">열기</button></div></div>`;
-  document.getElementById('kgo').addEventListener('click', () => {
-    const v = (document.getElementById('kgate').value || '').trim();
-    if (!v) return;
-    try { localStorage.setItem('snm_key', v); } catch (e) { /* 저장 못해도 이번 실행은 된다 */ }
-    S.key = v;
+/**
+ * 앱 시작 — ① 주소의 비밀값을 즉시 지우고 ② 로그인 상태면 첫 화면, 아니면 로그인 카드.
+ * 로그인 카드일 때는 서버 데이터를 **한 번도** 부르지 않는다(boot_ 를 부르지 않는다).
+ */
+function startApp_() {
+  S.carriedKey = scrubUrl_();                    // ?k= 는 여기서 주소에서 사라진다
+  if (INJECTED_KEY) {                            // 시트 메뉴로 연 모달·사이드바(구글 소유자 문맥)
+    S.key = INJECTED_KEY; S.authed = true; boot_(); return;
+  }
+  if (!LOGIN_REQUIRED) { S.authed = true; boot_(); return; }
+  const rec = authRestore_();
+  if (rec) {
+    S.key = rec.t;
+    S.authTag = rec.tag || '';
+    S.authExp = Number(rec.exp) || 0;
+    S.keep = !!rec.keep;
+    S.authed = true;
+    authCheck_();                                  // 토큰 확인은 boot_ 와 나란히(첫 화면 지연 0)
     boot_();
-  });
-  document.getElementById('kgate').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('kgo').click(); });
-}boot_();
+    return;
+  }
+  showLogin_({ prefill: S.carriedKey });
+}
+startApp_();
 </script>
 </body>
 </html>
