@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<title>NextSeller</title>
   <base target="_blank">
   <meta charset="utf-8">
   <!-- 폰이 980px 유령 폭으로 그리면 @media 가 영영 안 걸린다 — 사이드바가 본문 옆에 붙어
@@ -369,7 +370,7 @@
 <body>
 
 <div id="top">
-  <span class="brand">🏷️ SNM 대표님 뷰</span>
+  <span class="brand">🏷️ NextSeller</span>
   <span class="who" id="who"></span>
   <span class="stamp" id="stamp">—</span>
   <span class="grow"></span>
@@ -413,7 +414,7 @@ const S = {
   keep: false,           // '로그인 상태 유지'(30일 localStorage)
   authMode: null,        // 서버가 알려 준 로그인 설정(아이디 칸 필요 여부 — 비밀은 오지 않는다)
   preChallenge: null,    // 로그인 직전에 받아 둔 nonce(60초 안이면 다시 쓴다)
-  carriedKey: '',        // 주소에서 지운 ?k= — 로그인 칸을 채우는 데만 쓴다
+  carriedKey: '',        // 주소에서 뗀 ?k= — 관리자 열쇠 전용
   authView: 'login',     // 로그인 카드의 화면: login | signup | setup(최초 관리자 등록)
   me: null,              // 로그인한 사람 {id, name, role, tenant, markets} — 관리자 패널은 role 로 가른다
   users: null,           // 관리자 패널이 받은 명단
@@ -965,19 +966,19 @@ function lgVal_(id) {
   return el ? String(el.value || '') : '';
 }
 
-/** 화면 사이를 옮길 때 입력값을 잃지 않게 — 같은 카드 안에서만 값이 산다. */
+/** 화면을 바꿀 때 아이디·이름만 유지한다. 비밀번호와 관리자 열쇠는 공유하지 않는다. */
 function lgSetView_(view) {
-  const pw = lgVal_('lg-pw'), id = lgVal_('lg-id'), name = lgVal_('lg-name');
+  const id = lgVal_('lg-id'), name = lgVal_('lg-name');
   S.authView = view;
   paintLogin_({}, false);
   if (id && document.getElementById('lg-id')) document.getElementById('lg-id').value = id;
   if (name && document.getElementById('lg-name')) document.getElementById('lg-name').value = name;
-  if (pw && document.getElementById('lg-pw')) document.getElementById('lg-pw').value = pw;
 }
 
-function lgField_(id, label, type, value, extra) {
+function lgField_(id, label, type, value, extra, auto) {
+  const valueAttr = type === 'password' ? '' : ` value="${esc(value || '')}"`;
   return `<label class="lg-lab" for="${id}">${esc(label)}</label>
-      <input id="${id}" type="${type}" value="${esc(value || '')}" autocomplete="${type === 'password' ? 'current-password' : 'username'}"
+      <input id="${id}" type="${type}"${valueAttr} autocomplete="${auto || 'username'}"
         autocapitalize="off" spellcheck="false" ${extra || ''}>`;
 }
 
@@ -986,54 +987,58 @@ function paintLogin_(o, keepValues) {
   if (!main) return;
   const mode = S.authMode || lastMode_() || {};
   const view = mode.needsSetup && S.authView === 'login' ? 'setup' : S.authView;
-  const pwNow = keepValues ? lgVal_('lg-pw') : (o.prefill || '');
+  const previousView = main.querySelector('[data-login-view]')?.dataset.loginView;
+  const sameView = keepValues && previousView === view;
+  const active = sameView && main.contains(document.activeElement) ? document.activeElement : null;
+  const activeId = active?.id;
+  const selection = active && typeof active.selectionStart === 'number'
+    ? [active.selectionStart, active.selectionEnd, active.selectionDirection] : null;
+  const pwNow = sameView ? lgVal_('lg-pw') : (view === 'key' ? S.carriedKey : '');
   const idNow = keepValues ? lgVal_('lg-id') : '';
   const nameNow = keepValues ? lgVal_('lg-name') : '';
-  const pw2Now = keepValues ? lgVal_('lg-pw2') : '';
-  const keyNow = keepValues ? lgVal_('lg-key') : (o.prefill || '');
+  const pw2Now = sameView ? lgVal_('lg-pw2') : '';
+  const keyNow = view === 'setup' ? (sameView ? lgVal_('lg-key') : S.carriedKey) : '';
   const keepNow = keepValues ? !!(document.getElementById('lg-keep') || {}).checked : true;
   const tab = (v, label) => `<button type="button" class="lg-tab${S.authView === v ? ' on' : ''}" data-view="${v}">${esc(label)}</button>`;
 
-  let head = 'SNM 대표님 뷰';
-  let sub = '에스엔엠글로벌 · 후쿠오카후야 운영 대장';
+  let head = 'NextSeller';
+  let sub = '';
   let fields = '';
   let button = '로그인';
   let foot = '';
 
   if (view === 'setup') {
     head = '최초 관리자 등록';
-    sub = '아직 계정이 없습니다. 대표님 계정을 먼저 만듭니다.';
+    sub = '아직 계정이 없습니다. 이 사업장의 첫 관리자 계정을 만듭니다.';
     fields = lgField_('lg-id', '관리자 아이디', 'text', idNow, 'placeholder="영문·숫자 3~20자"')
-      + lgField_('lg-name', '이름', 'text', nameNow, 'placeholder="예: 조상문"')
-      + lgField_('lg-pw', '비밀번호', 'password', pwNow, 'placeholder="8자 이상"')
-      + lgField_('lg-pw2', '비밀번호 확인', 'password', pw2Now, '')
-      + lgField_('lg-key', '관리자 열쇠 (접근 키 또는 긴급 비밀번호)', 'password', keyNow, 'placeholder="받으신 접근 키"');
+      + lgField_('lg-name', '이름', 'text', nameNow, 'placeholder="이름"')
+      + lgField_('lg-pw', '비밀번호', 'password', pwNow, 'placeholder="8자 이상"', 'new-password')
+      + lgField_('lg-pw2', '비밀번호 확인', 'password', pw2Now, '', 'new-password')
+      + lgField_('lg-key', '관리자 열쇠 (접근 키 또는 긴급 비밀번호)', 'password', keyNow, 'placeholder="받으신 접근 키"', 'off');
     button = '관리자 계정 만들기';
     foot = '<p class="lg-note">이 화면은 계정이 하나도 없을 때만 나옵니다. 받으신 접근 키(또는 정한 긴급 비밀번호)를 함께 넣어야 아무나 관리자를 선점하지 못합니다. 관리자 열쇠는 코드·시트에 저장된 기본값이 없습니다.</p>';
   } else if (view === 'signup') {
     head = '회원가입 신청';
     sub = '관리자(대표)가 승인하면 로그인할 수 있습니다.';
     fields = lgField_('lg-id', '아이디', 'text', idNow, 'placeholder="영문·숫자 3~20자"')
-      + lgField_('lg-name', '이름', 'text', nameNow, 'placeholder="예: 오수민"')
-      + lgField_('lg-pw', '비밀번호', 'password', pwNow, 'placeholder="8자 이상"')
-      + lgField_('lg-pw2', '비밀번호 확인', 'password', pw2Now, '');
+      + lgField_('lg-name', '이름', 'text', nameNow, 'placeholder="이름"')
+      + lgField_('lg-pw', '비밀번호', 'password', pwNow, 'placeholder="8자 이상"', 'new-password')
+      + lgField_('lg-pw2', '비밀번호 확인', 'password', pw2Now, '', 'new-password');
     button = '가입 신청';
-    foot = '<p class="lg-note">비밀번호는 솔트 있는 해시(PBKDF2-SHA256)로만 저장되고 원문은 어디에도 남지 않습니다. 신청 뒤 대표님이 승인해야 로그인됩니다.</p>';
+    foot = '<p class="lg-note">비밀번호는 솔트 있는 해시(PBKDF2-SHA256)로만 저장되고 원문은 어디에도 남지 않습니다. 신청 뒤 사업장 관리자가 승인해야 로그인됩니다.</p>';
   } else if (view === 'key') {
     head = '긴급 열쇠로 열기';
     sub = '계정 없이 접근 키(또는 정한 긴급 비밀번호)로 들어갑니다.';
     fields = (mode.idRequired ? lgField_('lg-id', '아이디', 'text', idNow, '') : '')
-      + lgField_('lg-pw', '접근 키 · 비밀번호', 'password', pwNow, 'placeholder="접근 키를 붙여넣으세요"');
+      + lgField_('lg-pw', '접근 키 · 비밀번호', 'password', pwNow, 'placeholder="접근 키를 붙여넣으세요"', 'off');
     button = '열기';
     foot = '<p class="lg-note">긴급 열쇠는 관리자 권한입니다. 평소에는 계정으로 로그인하고, 이 칸은 잠금 사고 때만 쓰세요.</p>';
   } else {
-    head = 'SNM 대표님 뷰';
-    sub = '에스엔엠글로벌 · 후쿠오카후야 운영 대장';
     fields = lgField_('lg-id', '아이디', 'text', idNow, 'placeholder="아이디"')
-      + lgField_('lg-pw', '비밀번호', 'password', pwNow, 'placeholder="비밀번호"')
+      + lgField_('lg-pw', '비밀번호', 'password', pwNow, '', 'current-password')
       + `<label class="lg-keep"><input type="checkbox" id="lg-keep"${keepNow ? ' checked' : ''}>
         이 기기에서 로그인 상태 유지 <span>30일</span></label>`;
-    foot = `<p class="lg-note">계정이 없으면 <b>회원가입</b>으로 신청하고 대표님 승인을 받으세요.
+    foot = `<p class="lg-note">계정이 없으면 <b>회원가입</b>으로 신청하고 사업장 관리자의 승인을 받으세요.
       비밀번호를 잊었으면 관리자에게 재설정을 요청하세요.</p>`;
   }
 
@@ -1045,20 +1050,24 @@ function paintLogin_(o, keepValues) {
       : `<div class="lg-tabs"><button type="button" class="lg-tab" data-view="login">← 로그인으로</button></div>`;
 
   main.innerHTML = `
-    <div class="loginwrap"><div class="loginbox">
+    <div class="loginwrap"><div class="loginbox" data-login-view="${view}">
       <div class="lg-mark">🏷️</div>
       <h1>${esc(head)}</h1>
-      <p class="lg-sub">${esc(sub)}</p>
+      ${sub ? `<p class="lg-sub">${esc(sub)}</p>` : ''}
       ${tabs}
       ${fields}
       <button class="btn primary lg-go" id="lg-go" type="button">${esc(button)}</button>
       <div class="lg-err" id="lg-err" role="alert">${esc(o.reason || '')}</div>
-      ${(!keepValues && o.prefill && (view === 'key')) ? '<div class="lg-info">받으신 링크의 키를 채워 두었습니다 — <b>열기</b>만 누르면 됩니다.</div>' : ''}
-      ${(!keepValues && o.prefill && (view === 'setup')) ? '<div class="lg-info">받으신 링크의 접근 키를 「관리자 열쇠」 칸에 채워 두었습니다.</div>' : ''}
+      ${(S.carriedKey && pwNow === S.carriedKey && view === 'key') ? '<div class="lg-info">받으신 링크의 키를 채워 두었습니다 — <b>열기</b>만 누르면 됩니다.</div>' : ''}
+      ${(S.carriedKey && keyNow === S.carriedKey && view === 'setup') ? '<div class="lg-info">받으신 링크의 접근 키를 「관리자 열쇠」 칸에 채워 두었습니다.</div>' : ''}
       ${mode.pending ? `<div class="lg-info">승인 대기 중인 가입 신청이 ${Number(mode.pending)}건 있습니다 — 관리자 승인 뒤 로그인됩니다.</div>` : ''}
       ${foot}
     </div></div>`;
 
+  Object.entries({ 'lg-pw': pwNow, 'lg-pw2': pw2Now, 'lg-key': keyNow }).forEach(([id, value]) => {
+    const el = document.getElementById(id);
+    if (el && value) el.value = value;
+  });
   const go = document.getElementById('lg-go');
   if (go) go.addEventListener('click', view === 'signup' ? signupSubmit_ : (view === 'setup' ? setupSubmit_ : loginSubmit_));
   ['lg-id', 'lg-pw', 'lg-pw2', 'lg-name', 'lg-key'].forEach(fid => {
@@ -1066,8 +1075,12 @@ function paintLogin_(o, keepValues) {
     if (!el) return;
     el.addEventListener('keydown', e => { if (e.key === 'Enter') { const b = document.getElementById('lg-go'); if (b) b.click(); } });
   });
-  const focus = document.getElementById('lg-id') || document.getElementById('lg-pw');
-  try { if (focus) focus.focus(); } catch (e) { }
+  const retainedFocus = activeId && document.getElementById(activeId);
+  const focus = retainedFocus || document.getElementById('lg-id') || document.getElementById('lg-pw');
+  try {
+    if (focus) focus.focus();
+    if (retainedFocus && selection) retainedFocus.setSelectionRange(...selection);
+  } catch (e) { }
   document.querySelectorAll('.lg-tab').forEach(b => {
     b.addEventListener('click', () => lgSetView_(b.getAttribute('data-view')));
   });
@@ -3918,7 +3931,7 @@ function startApp_() {
     boot_();
     return;
   }
-  showLogin_({ prefill: S.carriedKey });
+  showLogin_({});
 }
 startApp_();
 </script>
