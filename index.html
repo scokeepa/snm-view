@@ -407,6 +407,7 @@
     .shead2 h2{font-size:20px;margin:0;letter-spacing:-.5px}
     .shead2 p{font-size:12.5px;color:var(--sub);margin:3px 0 0;line-height:1.45}
     .shead2 .cnt{margin-left:auto;font-size:12px;font-weight:800;color:var(--sub);white-space:nowrap}
+    .wline{font-size:12px;color:var(--sub);margin:-4px 2px 10px;line-height:1.45}
     .scards{display:grid;gap:10px}
     .scard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px;cursor:pointer;
       transition:border-color .12s,box-shadow .12s}
@@ -626,7 +627,7 @@ const S = {
   stageCounts: null,      // 5단계 배지(서버가 센 값) — 한 번 받으면 모든 칸에 쓴다
   s5: 'settle',           // ⑤ 알약 탭: settle(정산·마감) | tax(세금·신고자료) | analysis(마켓·사업자 분석)
   find: { q: '', hits: [], open: false, busy: false, err: '' },   // 상단 통합 검색(apiFind)
-  itemId: '', item: null, // 1건 상세(apiItem)
+  itemId: '', item: null, itemRow: 0, // 1건 상세(apiItem) — 같은 주문번호의 다른 품목도 행번호로 구분한다
   tax: { period: '', entity: '', data: null, missingOnly: false, busy: false },
   mh: { period: '', entity: '', market: '', data: null, busy: false },
   tools: null             // 전체 기능 지도(apiTools)
@@ -1722,7 +1723,7 @@ function applyHash_() {
   let m = /^#\/s\/([1-5])/.exec(h);
   if (m) { S.tab = 's' + m[1]; return; }
   m = /^#\/i\/(.+)$/.exec(h);
-  if (m) { S.tab = 'item'; S.itemId = decodeURIComponent(m[1]); return; }
+  if (m) { S.tab = 'item'; S.itemId = decodeURIComponent(m[1]); S.itemRow = 0; return; }
   if (h === '#/all') { S.tab = 'all'; }
 }
 
@@ -1769,7 +1770,7 @@ function scardHtml_(c) {
   const fw = c.fwtag ? `<span class="fwt${c.fwtag === '등록 필요' ? ' mut' : ''}">${esc(c.fwtag)}</span>` : '';
   const meta = (c.meta || []).filter(Boolean).map(esc).join(' · ');
   const initials = thumbInitials_(c.title);
-  return `<article class="scard" data-open="${esc(c.id)}" tabindex="0" role="button" aria-label="${esc(c.title)} 열기">
+  return `<article class="scard" data-open="${esc(c.id)}" data-row="${c.row || ''}" tabindex="0" role="button" aria-label="${esc(c.title)} 열기">
     <div class="cm"><div class="th">${esc(initials)}</div>
       <div class="ct"><h3>${esc(c.title)}</h3>
         <p class="sub">${esc(c.line || '')}</p>
@@ -1801,6 +1802,10 @@ function scrStage(n) {
   const total = counts[n] || 0;
   let html = `<div class="shead2"><div><h2>${esc(m.name)}</h2><p>${esc(m.line || '')}</p></div>`
     + (total ? `<span class="cnt">할 일 ${total}건</span>` : '<span class="cnt">할 일 없음</span>') + `</div>`;
+  // 기다림(송장 있는 배송중)은 할 일·마친 일 어디에도 세지 않고 **부분집합으로만** 알린다(#794).
+  if (d.waiting && d.waiting.n && n === 4 && cards.length) {
+    html += `<div class="wline">${esc(d.waiting.label)}</div>`;
+  }
   if (n === 5) {
     html += seg5Html_();
     if (S.s5 === 'settle') { html += '<div class="sec2">정산·마감</div>' + scrMoney(); }
@@ -1824,7 +1829,7 @@ function scrStage(n) {
   // ⑤ 이외 단계는 마친 일을 접어서 보여 준다.
   if (n !== 5 && d.done && d.done.length) {
     html += `<div class="sdone"><div class="dt">마친 일</div>
-      ${d.done.map(x => `<div class="dr" data-open="${esc(x.id)}"><b>${esc(x.title)}</b><span>${esc(x.line || '')}</span><span class="dk">완료</span></div>`).join('')}
+      ${d.done.map(x => `<div class="dr" data-open="${esc(x.id)}" data-row="${x.row || ''}"><b>${esc(x.title)}</b><span>${esc(x.line || '')}</span><span class="dk">완료</span></div>`).join('')}
     </div>`;
   }
   html += stoolsHtml_(d.tools);
@@ -2046,9 +2051,9 @@ async function scrAll() {
 /* ── 1건 상세 ──────────────────────────────────────────────── */
 async function loadItem() {
   if (!S.itemId) return null;
-  if (S.item && S.item.id === S.itemId && !S.fresh) return S.item;
+  if (S.item && S.item.id === S.itemId && (S.item.row || 0) === (S.itemRow || 0) && !S.fresh) return S.item;
   try {
-    const d = await call('apiItem', { id: S.itemId });
+    const d = await call('apiItem', { id: S.itemId, row: S.itemRow || 0 });
     S.item = d;
     return d;
   } catch (e) {
@@ -2059,6 +2064,7 @@ async function loadItem() {
 
 function openItemById(id, row) {
   S.itemId = String(id || '');
+  S.itemRow = Number(row) || 0;
   S.item = null;
   S.tab = 'item';
   setHash_('#/i/' + encodeURIComponent(S.itemId));
@@ -2225,7 +2231,7 @@ async function doFind(q) {
       return openItemById(id, card && card.row);
     }
     const open = e.target.closest('[data-open]');
-    if (open) return openItemById(open.dataset.open);
+    if (open) return openItemById(open.dataset.open, open.dataset.row ? Number(open.dataset.row) : undefined);
   });
   main.addEventListener('keydown', e => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -2233,7 +2239,7 @@ async function doFind(q) {
     if (!open) return;
     e.preventDefault();
     if (open.dataset.tooltab !== undefined && open.dataset.tooltab !== '') return runTarget_({ tab: open.dataset.tooltab, view: open.dataset.toolview });
-    if (open.dataset.open) return openItemById(open.dataset.open);
+    if (open.dataset.open) return openItemById(open.dataset.open, open.dataset.row ? Number(open.dataset.row) : undefined);
   });
 
   window.addEventListener('hashchange', () => { applyHash_(); render(); });
