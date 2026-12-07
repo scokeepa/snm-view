@@ -515,6 +515,23 @@
       border-radius:10px;font-size:12px;font-weight:800;cursor:pointer}
     .recon2{margin:0 0 9px;padding:9px 11px;border-radius:10px;background:#f8fafc;border:1px solid var(--line);
       font-size:11.5px;color:var(--sub);line-height:1.55}
+    /* 사업자별 비교 카드 — 데스크톱은 나란히, 폰은 세로로 쌓는다(2026-12-07 대표 지시) */
+    .bizgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .bizc{display:flex;flex-direction:column;gap:5px;background:#fff;border:1px solid var(--line);
+      border-radius:13px;padding:11px 12px}
+    .bizc .bh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:3px}
+    .bizc .bn{font-size:13.5px;font-weight:800;letter-spacing:-.3px}
+    .bizc .bt{font-size:10px;font-weight:700;color:#9ca3af;white-space:nowrap}
+    .bizc .br{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:11.5px}
+    .bizc .br span{color:var(--sub);font-weight:600}
+    .bizc .br b{font-weight:800;font-variant-numeric:tabular-nums}
+    .bizc .br.big b{font-size:14px;letter-spacing:-.3px}
+    .bizc .ba{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:5px}
+    .bizc .ba button{min-height:41px;border:1px solid #c7d2fe;background:#f8faff;border-radius:9px;
+      font-size:11px;font-weight:800;color:var(--brand);cursor:pointer;padding:6px 4px;line-height:1.25}
+    .bizc .bv{min-height:40px;border:1px solid var(--line);background:#fff;border-radius:9px;
+      font-size:11.5px;font-weight:800;color:var(--ink);cursor:pointer}
+    .bizc .bnote{font-size:10.5px;font-weight:700;color:#b45309;background:#fdf6e7;border-radius:7px;padding:4px 7px}
     .facts2{border-top:1px solid #f1f2f5;margin-top:2px}
     .facts2 .fr{display:flex;gap:12px;padding:8px 2px;border-bottom:1px solid #f1f2f5;font-size:12px}
     .facts2 .fk{flex:0 0 74px;color:var(--sub);font-weight:600}
@@ -544,6 +561,7 @@
       #findbar{padding:6px 10px 0}
       .shead2 h2{font-size:18px}
       .taxk .v{font-size:15px}
+      .bizgrid{grid-template-columns:1fr}
     }
   </style>
 </head>
@@ -1962,7 +1980,7 @@ function taxHtml_() {
       + (dl.url ? ` · <a class="dllink" href="${esc(dl.url)}" download="${esc(dl.filename || 'tax.csv')}">파일 열기</a>` : '') + `</div>`;
   } else if (dl && dl.state === 'error') {
     html += `<div class="dlstat bad">저장하지 못했어요 — ${esc(dl.error || '')}
-      <button type="button" data-export="${esc(dl.kind || 'vat')}">다시 시도</button></div>`;
+      <button type="button" data-export="${esc(dl.kind || 'vat')}" data-exportentity="${esc(dl.entity || '')}">다시 시도</button></div>`;
   }
   const drop = [];
   if (rc.outOfPeriodOrders) drop.push('기간 밖 ' + rc.outOfPeriodOrders + '건');
@@ -1972,6 +1990,8 @@ function taxHtml_() {
   if (issueN) {
     html += `<button type="button" class="dl3" data-export="issues">↓ 날짜 확인 필요 ${issueN}건 CSV (${money_(issuePay)})</button>`;
   }
+  // ⑤-2-2) 사업자별 비교 — 「전체」에서도 두 사업자를 한 화면에서 보고 각자 CSV 를 받는다.
+  if (!d.entity) html += bizCardsHtml_(d);
   if (t.showIssues && issues.length) {
     html += `<div class="sec2">날짜 확인 필요 ${issues.length}건 — 주문 시트의 「고객주문일」을 고쳐 주세요</div>
       <div class="card" style="padding:8px 10px;overflow-x:auto"><table><thead><tr>
@@ -2015,18 +2035,65 @@ function taxHtml_() {
 }
 
 /**
+ * ⑤-2-2) 사업자별 비교 카드 — 서버(`bizCards`)가 센 값만 그린다(계산·문구 판단은 서버).
+ *  신고 단위는 사업자등록번호라, 「전체」 합계만 보면 두 사업자 중 어느 쪽 자료인지 알 수 없다
+ *  (2026-12-07 대표: "세금신고는 합산 뿐만 아니라 사업자별 각각도").
+ *  카드마다 ① 그 사업자 전용 부가세·종소세 CSV ② 그 사업자만 보는 상세 전환.
+ */
+function bizCardsHtml_(d) {
+  const bz = (d && d.bizCards) || {};
+  const items = bz.items || [];
+  if (!items.length) return '';
+  const s = bz.sums || {};
+  let html = `<div class="sec2">사업자별 신고 집계 — 사업자마다 따로 신고해요</div><div class="bizgrid">`;
+  items.forEach(x => {
+    const zero = !(x.orders > 0);
+    html += `<div class="bizc" data-bizcard="${esc(x.entity)}">
+      <div class="bh"><span class="bn">${esc(x.name)}</span><span class="bt">${esc(x.note || '')}</span></div>
+      <div class="br"><span>정상 주문</span><b>${x.orders || 0}건</b></div>
+      <div class="br"><span>취소·반품</span><b>${x.canceled || 0}건</b></div>
+      <div class="br"><span>총 매출(결제액)</span><b>${money_(x.pay)}</b></div>
+      <div class="br big"><span>과세표준 Y</span><b>${money_(x.y)}</b></div>
+      <div class="br"><span>해외원가+배대지</span><b>${money_(x.cost)}</b></div>
+      <div class="br"><span>예상 부가세</span><b>${money_(x.vat)}</b></div>
+      <div class="br big"><span>예상 순마진</span><b>${money_(x.margin)} <span style="font-size:10.5px;color:#9ca3af">${pct2_(x.marginRate)}</span></b></div>
+      ${zero ? `<div class="bnote">이 기간 주문이 없어요 — 0건으로 신고합니다</div>` : ''}
+      <div class="ba">
+        <button type="button" data-bizexport="vat" data-bizentity="${esc(x.entity)}">↓ 부가세 CSV</button>
+        <button type="button" data-bizexport="income" data-bizentity="${esc(x.entity)}">↓ 종소세 CSV</button>
+      </div>
+      <button type="button" class="bv" data-taxe="${esc(x.entity)}">${esc(x.name)}만 보기 →</button>
+    </div>`;
+  });
+  html += `</div>`;
+  html += `<div class="dlnote">두 사업자 합 = 위 전체 합계와 1원까지 같아요 — 정상 ${s.orders || 0}건 ${money_(s.pay)} · `
+    + `과세표준 ${money_(s.y)} · 예상 부가세 ${money_(s.vat)} · 순마진 ${money_(s.margin)}`
+    + (bz.balanced === false ? ' · <b style="color:#b3261e">합이 전체와 달라요(사업자 칸 확인 필요)</b>' : '') + `</div>`;
+  const odd = items.filter(x => !x.isKnown);
+  if (odd.length) {
+    const n = odd.reduce((a, x) => a + (x.orders || 0), 0);
+    html += `<div class="warn2">사업자 칸이 비었거나 모르는 상호인 주문 <b>${n}건</b> — 「(사업자 미지정)」 카드로 모았어요.
+      주문 시트의 「사업자」를 확인해 주세요(신고서에는 넣을 수 없어요).</div>`;
+  }
+  if (bz.note) html += `<div class="dlnote">${esc(bz.note)}</div>`;
+  return html;
+}
+
+/**
  * CSV 저장 — 앱(WebView)·브라우저 어디서든 "탭하면 저장"이 되게 세 길을 순서대로 쓴다.
  *  ① 앱 다리(window.SNMApp) — 안드로이드 WebView 는 `a[download]`+blob 을 직접 저장하지 못한다.
  *  ② Blob + a[download] — PC·모바일 크롬
  *  ③ data: 링크 — 위가 막힌 WebView 에서도 누를 수 있는 진짜 링크(작은 파일만)
  * 결과는 토스트(금방 사라짐)만이 아니라 **화면에 남는 줄**(t.dl)로 보여 준다.
  */
-async function exportTax_(kind) {
+async function exportTax_(kind, entityOverride) {
   const t = taxState_();
-  t.dl = { state: 'working', kind: kind, filename: '', rows: 0, how: '', url: '', error: '' };
+  // 사업자 카드에서 누르면 그 사업자 파일만 — 화면의 사업자 선택(t.entity)은 바꾸지 않는다.
+  const ent = typeof entityOverride === 'string' ? entityOverride : t.entity;
+  t.dl = { state: 'working', kind: kind, entity: ent, filename: '', rows: 0, how: '', url: '', error: '' };
   if (S.s5 === 'tax') render();
   try {
-    const r = await call('apiTaxExport', { period: t.period, entity: t.entity, kind: kind });
+    const r = await call('apiTaxExport', { period: t.period, entity: ent, kind: kind });
     if (!r || r.ok === false || !r.csv) throw new Error((r && r.error) || '파일을 만들지 못했습니다');
     const name = r.filename || 'tax.csv';
     const mime = r.mime || 'text/csv;charset=utf-8';
@@ -2060,14 +2127,14 @@ async function exportTax_(kind) {
     try {
       if (r.csv.length < 300000) link = 'data:' + mime + ';base64,' + txB64_(r.csv);
     } catch (e) { link = ''; }
-    t.dl = { state: 'done', kind: kind, filename: name, rows: r.rows || 0, how: how || '파일 링크', url: link, error: '' };
+    t.dl = { state: 'done', kind: kind, entity: ent, filename: name, rows: r.rows || 0, how: how || '파일 링크', url: link, error: '' };
     if (!how && !link) throw new Error('이 화면에서는 파일 저장이 막혔습니다');
     toast(name + ' · ' + (r.rows || 0) + '줄 내려받음');
     if (r.excluded && (r.excluded.dateIssues || r.excluded.outOfPeriod) && kind !== 'issues') {
       toast('파일에 빠진 주문 — 날짜 확인 필요 ' + (r.excluded.dateIssues || 0) + '건 · 기간 밖 ' + (r.excluded.outOfPeriod || 0) + '건');
     }
   } catch (e) {
-    t.dl = { state: 'error', kind: kind, filename: '', rows: 0, how: '', url: '', error: e.message || String(e) };
+    t.dl = { state: 'error', kind: kind, entity: ent, filename: '', rows: 0, how: '', url: '', error: e.message || String(e) };
     toast('내려받지 못했습니다: ' + (e.message || e));
   }
   if (S.s5 === 'tax') render();
@@ -2835,8 +2902,10 @@ async function doFind(q) {
     if (iss) { taxState_().showIssues = iss.dataset.issues === '1'; return render(); }
     const ms = e.target.closest('[data-miss]');
     if (ms) { taxState_().missingOnly = ms.dataset.miss === '1'; return render(); }
+    const bx = e.target.closest('[data-bizexport]');
+    if (bx) return exportTax_(bx.dataset.bizexport, bx.dataset.bizentity);
     const ex = e.target.closest('[data-export]');
-    if (ex) return exportTax_(ex.dataset.export);
+    if (ex) return exportTax_(ex.dataset.export, ex.dataset.exportentity || undefined);
     const mp = e.target.closest('[data-mhp]');
     if (mp) { const m = mhState_(); m.period = mp.dataset.mhp; m.data = null; return loadMh(true).then(render); }
     const me = e.target.closest('[data-mhe]');
