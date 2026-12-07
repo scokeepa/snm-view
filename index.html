@@ -500,6 +500,21 @@
       display:grid;place-items:center;font-size:15px;font-weight:800}
     .dl2 b{display:block;font-size:13px;font-weight:800}
     .dl2 span.ds{display:block;font-size:11.5px;color:var(--sub);margin-top:2px;line-height:1.4}
+    /* 폰에서 바로 누를 수 있게 — 다운로드 블록은 집계 카드보다 위에 있다(2026-12-07) */
+    .dl2 button{min-height:58px;padding:10px 12px;background:#f8faff;border-color:#c7d2fe}
+    .dlstat{margin:8px 0 0;font-size:12px;font-weight:700;color:var(--sub);background:#fff;border:1px solid var(--line);
+      border-radius:10px;padding:9px 11px;line-height:1.5;overflow-wrap:anywhere}
+    .dlstat.ok{color:#166534;background:#f0fdf4;border-color:#bbf7d0}
+    .dlstat.bad{color:#991b1b;background:#fef2f2;border-color:#fecaca}
+    .dlstat button{margin-left:6px;font:inherit;font-size:11.5px;border:1px solid currentColor;background:#fff;
+      border-radius:8px;padding:4px 9px;color:inherit;cursor:pointer}
+    .dlstat .dllink{display:inline-block;margin-left:2px;padding:4px 10px;border-radius:8px;background:var(--brand);
+      color:#fff;text-decoration:none;font-weight:800;font-size:11.5px}
+    .dlnote{margin:6px 0 0;font-size:11px;color:var(--sub);line-height:1.45}
+    .dl3{margin-top:8px;width:100%;min-height:44px;border:1px dashed #fca5a5;background:#fff7f7;color:#991b1b;
+      border-radius:10px;font-size:12px;font-weight:800;cursor:pointer}
+    .recon2{margin:0 0 9px;padding:9px 11px;border-radius:10px;background:#f8fafc;border:1px solid var(--line);
+      font-size:11.5px;color:var(--sub);line-height:1.55}
     .facts2{border-top:1px solid #f1f2f5;margin-top:2px}
     .facts2 .fr{display:flex;gap:12px;padding:8px 2px;border-bottom:1px solid #f1f2f5;font-size:12px}
     .facts2 .fk{flex:0 0 74px;color:var(--sub);font-weight:600}
@@ -1914,6 +1929,57 @@ function taxHtml_() {
   if (warns.indexOf('ORDERS_SHEET_MISSING') >= 0) {
     html += `<div class="warn2">주문 장부를 읽지 못했어요 — 0원이 아니라 <b>멈춤</b>이에요.</div>`;
   }
+  // ⑤-2-0) 대조 — 『정산·마감』(마켓분석)과 숫자가 왜 다른지 맨 위에서 설명한다.
+  const rc = d.reconcile || {};
+  const issues = (d.dateIssues && d.dateIssues.rows) || [];
+  const issueN = (d.dateIssues && d.dateIssues.count) || 0;
+  const issuePay = (d.dateIssues && d.dateIssues.pay) || 0;
+  if (rc.outOfPeriodOrders > 0 || rc.dateIssueOrders > 0) {
+    html += `<div class="recon2">정산·마감(전체 기간) 정상 <b>${rc.allOrders || 0}건 ${money_(rc.allPay)}</b>`
+      + ` = 이 기간 ${rc.inPeriodOrders || 0}건 ${money_(rc.inPeriodPay)}`
+      + (rc.outOfPeriodOrders ? ` + 기간 밖 ${rc.outOfPeriodOrders}건 ${money_(rc.outOfPeriodPay)}` : '')
+      + (rc.dateIssueOrders ? ` + <b>날짜 확인 필요 ${rc.dateIssueOrders}건 ${money_(rc.dateIssuePay)}</b>` : '') + `</div>`;
+  }
+  if (warns.indexOf('DATE_UNPARSED_ROWS') >= 0) {
+    html += `<div class="warn2">주문일이 비었거나 형식이 깨진 주문 <b>${issueN}건(${money_(issuePay)})</b> — 어느 신고 기간에도 넣을 수 없어 합계에서 빠졌어요.
+      <button type="button" class="pj" data-issues="${t.showIssues ? '0' : '1'}">${t.showIssues ? '목록 접기' : '이 주문들 보기'} →</button></div>`;
+  }
+  if (warns.indexOf('OUT_OF_PERIOD_ROWS') >= 0) {
+    html += `<div class="warn2">이 기간 밖 주문 ${rc.outOfPeriodOrders}건(${money_(rc.outOfPeriodPay)})은 합계에서 빠졌어요 — 위에서 <b>전체 기간</b>을 고르면 다 보여요.</div>`;
+  }
+  // ⑤-2-1) 신고자료 다운로드 — 폰에서도 **한 화면에 보이게** 집계 카드보다 위에 둔다.
+  html += `<div class="sec2">신고자료 다운로드 — 지금 고른 기간·사업자 그대로</div><div class="dl2">
+    <button type="button" data-export="vat"><span class="di">↓</span><span><b>부가세 소명·신고용 CSV</b>
+      <span class="ds">일자·사업자·마켓·주문번호·결제액·해외원가·배대지비·수수료·과세표준 Y·카드실청구액 · ${a.orders || 0}건</span></span></button>
+    <button type="button" data-export="income"><span class="di">↓</span><span><b>종소세·경비 원장 CSV</b>
+      <span class="ds">일자·사업자·매출·해외원가·수수료·순마진·마진율·증빙 · ${a.orders || 0}건</span></span></button>
+  </div>`;
+  const dl = t.dl || null;
+  if (dl && dl.state === 'working') {
+    html += `<div class="dlstat">${esc(dl.filename || 'CSV')} 만드는 중…</div>`;
+  } else if (dl && dl.state === 'done') {
+    html += `<div class="dlstat ok">내려받음 · <b>${esc(dl.filename || '')}</b> · ${dl.rows || 0}줄 · ${esc(dl.how || '')}`
+      + (dl.url ? ` · <a class="dllink" href="${esc(dl.url)}" download="${esc(dl.filename || 'tax.csv')}">파일 열기</a>` : '') + `</div>`;
+  } else if (dl && dl.state === 'error') {
+    html += `<div class="dlstat bad">저장하지 못했어요 — ${esc(dl.error || '')}
+      <button type="button" data-export="${esc(dl.kind || 'vat')}">다시 시도</button></div>`;
+  }
+  const drop = [];
+  if (rc.outOfPeriodOrders) drop.push('기간 밖 ' + rc.outOfPeriodOrders + '건');
+  if (issueN) drop.push('날짜 확인 필요 ' + issueN + '건');
+  html += `<div class="dlnote">이 파일에 들어가는 주문 = 이 기간 정상 ${a.orders || 0}건`
+    + (drop.length ? ` · 빠지는 주문 = ${drop.join(' · ')}` : '') + `</div>`;
+  if (issueN) {
+    html += `<button type="button" class="dl3" data-export="issues">↓ 날짜 확인 필요 ${issueN}건 CSV (${money_(issuePay)})</button>`;
+  }
+  if (t.showIssues && issues.length) {
+    html += `<div class="sec2">날짜 확인 필요 ${issues.length}건 — 주문 시트의 「고객주문일」을 고쳐 주세요</div>
+      <div class="card" style="padding:8px 10px;overflow-x:auto"><table><thead><tr>
+        <th>일자(원문)</th><th>사업자</th><th>마켓</th><th>주문번호</th><th>상품명</th><th class="n">결제액</th><th>사유</th></tr></thead><tbody>
+        ${issues.map(x => `<tr><td><b>${esc(x.dateRaw || '(비어 있음)')}</b></td><td>${esc(x.entity)}</td><td>${esc(x.market)}</td>
+          <td>${esc(x.orderNo)}</td><td>${esc((x.name || '').slice(0, 28))}</td><td class="n">${money_(x.pay)}</td><td>${esc(x.reason)}</td></tr>`).join('')}
+      </tbody></table></div>`;
+  }
   html += `<div class="taxk">
     <div class="kc wide hl"><div class="k">총 매출 (총결제액)</div><div class="v">${money_(a.pay)}</div>
       <div class="s">취소·반품 ${a.canceled || 0}건 제외 · 정상 ${a.orders || 0}건</div></div>
@@ -1929,12 +1995,6 @@ function taxHtml_() {
     ${miss ? `<button type="button" class="pj" data-miss="${t.missingOnly ? '0' : '1'}">${t.missingOnly ? '전체 주문 보기' : '증빙 누락 ' + miss + '건만 모아보기'} →</button>`
       : '<div class="pj" style="color:#166534">모든 주문에 증빙이 붙었어요</div>'}
   </div>`;
-  html += `<div class="sec2">신고자료 다운로드 — 지금 고른 기간·사업자 기준</div><div class="dl2">
-    <button type="button" data-export="vat"><span class="di">↓</span><span><b>부가세 소명·신고용 CSV</b>
-      <span class="ds">일자·사업자·마켓·주문번호·결제액·해외원가·배대지비·수수료·과세표준 Y·카드실청구액 · ${a.orders || 0}건</span></span></button>
-    <button type="button" data-export="income"><span class="di">↓</span><span><b>종소세·경비 원장 CSV</b>
-      <span class="ds">일자·사업자·매출·해외원가·수수료·순마진·마진율·증빙 · ${a.orders || 0}건</span></span></button>
-  </div>`;
   html += `<div class="sec2">계산 기준</div><div class="facts2">
     <div class="fr"><span class="fk">과세표준</span><span class="fv">Y = 총결제액 − 해외결제원화(T) − 배대지비(Q)</span></div>
     <div class="fr"><span class="fk">예상 부가세</span><span class="fv">Y × 1.5% · 간이과세 소매업 실효세율(15% × 10%)</span></div>
@@ -1945,7 +2005,7 @@ function taxHtml_() {
     <div class="card" style="padding:8px 10px;overflow-x:auto"><table><thead><tr>
       <th>일자</th><th>사업자</th><th>마켓</th><th>주문번호</th><th class="n">결제액</th><th class="n">T</th>
       <th class="n">Q</th><th class="n">수수료</th><th class="n">Y</th><th>증빙</th></tr></thead><tbody>
-      ${rows.length ? rows.map(r => `<tr><td>${esc(r.date)}</td><td>${esc(r.entity)}</td><td>${esc(r.market)}</td>
+      ${rows.length ? rows.map(r => `<tr><td>${esc(r.date)}${r.status && r.status !== 'OK' ? ' <span class="badge t-muted">취소·반품</span>' : ''}</td><td>${esc(r.entity)}</td><td>${esc(r.market)}</td>
         <td>${esc(r.orderNo)}</td><td class="n">${money_(r.pay)}</td><td class="n">${money_(r.fx)}</td>
         <td class="n">${money_(r.fwd)}</td><td class="n">${money_(r.fee)}</td><td class="n"><b>${money_(r.y)}</b></td>
         <td>${r.proof ? '<span class="badge t-ok">완료</span>' : '<span class="badge t-warn">누락</span>'}</td></tr>`).join('')
@@ -1954,23 +2014,78 @@ function taxHtml_() {
   return html;
 }
 
-/** CSV 저장 — GAS 는 Content-Disposition 을 못 주므로 화면이 Blob 으로 만든다(스펙 §5-1). */
+/**
+ * CSV 저장 — 앱(WebView)·브라우저 어디서든 "탭하면 저장"이 되게 세 길을 순서대로 쓴다.
+ *  ① 앱 다리(window.SNMApp) — 안드로이드 WebView 는 `a[download]`+blob 을 직접 저장하지 못한다.
+ *  ② Blob + a[download] — PC·모바일 크롬
+ *  ③ data: 링크 — 위가 막힌 WebView 에서도 누를 수 있는 진짜 링크(작은 파일만)
+ * 결과는 토스트(금방 사라짐)만이 아니라 **화면에 남는 줄**(t.dl)로 보여 준다.
+ */
 async function exportTax_(kind) {
   const t = taxState_();
-  toast('파일을 만드는 중…');
+  t.dl = { state: 'working', kind: kind, filename: '', rows: 0, how: '', url: '', error: '' };
+  if (S.s5 === 'tax') render();
   try {
     const r = await call('apiTaxExport', { period: t.period, entity: t.entity, kind: kind });
     if (!r || r.ok === false || !r.csv) throw new Error((r && r.error) || '파일을 만들지 못했습니다');
-    const blob = new Blob([r.csv], { type: r.mime || 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = r.filename || 'tax.csv';
-    document.body.appendChild(a); a.click();
-    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1200);
-    toast(r.filename + ' · ' + r.rows + '줄 내려받음');
+    const name = r.filename || 'tax.csv';
+    const mime = r.mime || 'text/csv;charset=utf-8';
+    let how = '';
+    // ① 앱 다리 — 되면 여기서 끝난다(앱이 다운로드 폴더에 저장하고 토스트로 알린다).
+    try {
+      const app = window.SNMApp;
+      if (app && typeof app.beginDownload === 'function') {
+        const b64 = txB64_(r.csv);
+        app.beginDownload(name, mime);
+        const CH = 400000;
+        for (let i = 0; i < b64.length; i += CH) app.appendChunk(b64.substring(i, i + CH));
+        app.endDownload();
+        how = '앱 다운로드 폴더';
+      }
+    } catch (e) { how = ''; }
+    // ② 브라우저 Blob
+    if (!how) {
+      try {
+        const blob = new Blob([r.csv], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = name;
+        document.body.appendChild(a); a.click();
+        setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
+        how = '브라우저 다운로드';
+      } catch (e) { how = ''; }
+    }
+    // ③ 진짜 링크(data:) — 누르면 저장되는 앵커를 화면에 남긴다(작은 파일만).
+    let link = '';
+    try {
+      if (r.csv.length < 300000) link = 'data:' + mime + ';base64,' + txB64_(r.csv);
+    } catch (e) { link = ''; }
+    t.dl = { state: 'done', kind: kind, filename: name, rows: r.rows || 0, how: how || '파일 링크', url: link, error: '' };
+    if (!how && !link) throw new Error('이 화면에서는 파일 저장이 막혔습니다');
+    toast(name + ' · ' + (r.rows || 0) + '줄 내려받음');
+    if (r.excluded && (r.excluded.dateIssues || r.excluded.outOfPeriod) && kind !== 'issues') {
+      toast('파일에 빠진 주문 — 날짜 확인 필요 ' + (r.excluded.dateIssues || 0) + '건 · 기간 밖 ' + (r.excluded.outOfPeriod || 0) + '건');
+    }
   } catch (e) {
-    toast('내려받지 못했습니다: ' + e.message);
+    t.dl = { state: 'error', kind: kind, filename: '', rows: 0, how: '', url: '', error: e.message || String(e) };
+    toast('내려받지 못했습니다: ' + (e.message || e));
   }
+  if (S.s5 === 'tax') render();
+}
+
+/** UTF-8 문자열 → base64(청크로 나눠 btoa). 앱 다리와 data: 링크가 같은 함수를 쓴다.
+ *  TextEncoder 가 없는 옛 WebView 에서는 escape+encodeURIComponent 로 같은 바이트를 만든다. */
+function txB64_(text) {
+  const s = String(text);
+  let bin = '';
+  if (typeof TextEncoder === 'function') {
+    const bytes = new TextEncoder().encode(s);
+    const CH = 0x8000;
+    for (let i = 0; i < bytes.length; i += CH) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+  } else {
+    bin = unescape(encodeURIComponent(s));
+  }
+  return btoa(bin);
 }
 
 /* ── ⑤-3 마켓·사업자 분석 ──────────────────────────────────── */
@@ -2713,9 +2828,11 @@ async function doFind(q) {
     const v5 = e.target.closest('[data-v5]');
     if (v5) return setS5(v5.dataset.v5);
     const tp = e.target.closest('[data-taxp]');
-    if (tp) { const t = taxState_(); t.period = tp.dataset.taxp; t.data = null; return loadTax(true).then(render); }
+    if (tp) { const t = taxState_(); t.period = tp.dataset.taxp; t.data = null; t.dl = null; return loadTax(true).then(render); }
     const te = e.target.closest('[data-taxe]');
-    if (te) { const t = taxState_(); t.entity = te.dataset.taxe === 'all' ? '' : te.dataset.taxe; t.data = null; return loadTax(true).then(render); }
+    if (te) { const t = taxState_(); t.entity = te.dataset.taxe === 'all' ? '' : te.dataset.taxe; t.data = null; t.dl = null; return loadTax(true).then(render); }
+    const iss = e.target.closest('[data-issues]');
+    if (iss) { taxState_().showIssues = iss.dataset.issues === '1'; return render(); }
     const ms = e.target.closest('[data-miss]');
     if (ms) { taxState_().missingOnly = ms.dataset.miss === '1'; return render(); }
     const ex = e.target.closest('[data-export]');
