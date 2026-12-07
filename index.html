@@ -285,6 +285,23 @@
     /* ── 실시간 알림 바 (신규주문·클레임) — 화면 위에 붙어 다닌다 ──
        기본은 진짜 급한 색(빨강), 알림이 0건이 아니면서 클레임이 없을 때만 파랑. */
     #alertbar{flex:0 0 auto}
+    /* 🔔 알림 센터(2026-12-08) — 상단 버지는 건수, 종이 많은 알림은 `.hot` 색 */
+    #bellbtn.hot{background:var(--urgentbg);border-color:#fca5a5;color:var(--urgent)}
+    .nti{display:flex;align-items:flex-start;gap:8px;padding:7px 2px;border-bottom:1px solid var(--line);
+      cursor:pointer;line-height:1.45}
+    .nti:last-child{border-bottom:0}
+    .nti:hover{background:#f8fafc}
+    .nti .ntk{flex:0 0 auto;font-size:13px}
+    .nti .ntm{flex:1 1 auto;min-width:0;font-size:12.5px}
+    .nti .ntn{display:inline}
+    .nti .nts{flex:0 0 auto;font-size:11px;max-width:34%;text-align:right}
+    .ntmk{display:flex;align-items:baseline;gap:8px;padding:4px 2px;border-top:1px dashed var(--line);
+      font-size:12px;cursor:pointer;flex-wrap:wrap}
+    .ntmk b{font-weight:800}
+    .ntmk .muted{font-size:11px}
+    @media (max-width:520px){
+      .nti .nts{display:none}
+    }
     /* ── 시스템 자동 검증 띠(Verify.gs) — 늘 한 줄, 문제가 있으면 색으로 알린다 ── */
     #sysstrip{flex:0 0 auto}
     .sys{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:11.5px;padding:5px 12px;
@@ -572,6 +589,7 @@
   <span class="who" id="who"></span>
   <span class="stamp" id="stamp">—</span>
   <span class="grow"></span>
+  <button class="app-only" id="bellbtn" onclick="go('notice')" title="주문 알림 센터 — 사업자·마켓별 새 주문·클레임">🔔 <b id="belln">0</b></button>
   <button class="app-only" onclick="refresh()">↻ 새로고침</button>
   <button class="app-only" onclick="openSheet()">시트 열기</button>
   <button class="app-only" id="lg-out" title="이 기기에서 로그아웃합니다" onclick="logout_()">로그아웃</button>
@@ -693,6 +711,7 @@ const ZONE_FALLBACK = [
     { key: 'money', label: '매출·정산', icon: '💰', nav: true, mode: 'read', badge: '', sheets: [], gates: [] },
     { key: 'order', label: '주문 카드', icon: '🧾', nav: false, mode: 'write', badge: '', sheets: [], gates: [] }] },
   { key: 'common', name: '공통', tagline: '설정·기준', tabs: [
+    { key: 'notice', label: '알림', icon: '🔔', nav: true, mode: 'read', badge: '', sheets: [], gates: [] },
     { key: 'settings', label: '설정', icon: '⚙️', nav: true, mode: 'read', badge: '', sheets: [], gates: [] }] }
 ];
 
@@ -1920,7 +1939,66 @@ function setS5(v) {
 }
 
 /* ── ⑤-2 세금·신고자료 ─────────────────────────────────────── */
-function taxState_() { return S.tax || (S.tax = { period: '', entity: '', data: null, missingOnly: false, busy: false }); }
+function taxState_() { return S.tax || (S.tax = { period: '', entity: '', data: null, missingOnly: false, busy: false,
+  ev: { data: null, state: 'all', busy: false } }); }
+
+/** 4대 증빙 목록(apiTaxEvidence) — 누를 때 받는다(첫 화면 왕복을 늘리지 않는다). */
+async function loadTaxEvidence(state) {
+  const t = taxState_();
+  if (!t.ev) t.ev = { data: null, state: 'all', busy: false };
+  if (state) t.ev.state = state;
+  if (t.ev.busy) return t.ev.data;
+  t.ev.busy = true;
+  try {
+    const d = await call('apiTaxEvidence', { period: t.period, entity: t.entity, state: t.ev.state });
+    if (d && d.ok !== false) t.ev.data = d;
+    else t.ev.data = d || { ok: false, error: '증빙 목록을 읽지 못했습니다' };
+  } catch (e) {
+    t.ev.data = { ok: false, error: e.message };
+  } finally { t.ev.busy = false; }
+  render();
+}
+
+function setTaxEvidenceState(st) { loadTaxEvidence(st); }
+
+/** 4대 증빙 블록 — 합계 칩 + 필터 + 행별 표. */
+function taxEvidenceHtml_() {
+  const t = taxState_();
+  const ev = (t.ev && t.ev.data) || null;
+  if (!ev) {
+    return `<div class="sec2">4대 증빙 — 행별로 확인</div>
+      <div class="card" style="font-size:12px">통관부호·송장·해외오더·카드대조를 <b>주문마다</b> 나누어 보여 줘요.
+        <div class="row" style="margin-top:8px"><button class="btn primary" onclick="loadTaxEvidence('all')">4대 증빙 보기</button></div></div>`;
+  }
+  if (ev.ok === false) return `<div class="sec2">4대 증빙</div><div class="warn2">증빙 목록을 읽지 못했습니다 — ${esc(ev.error || '')}</div>`;
+  const tt = ev.totals || { missing: {} };
+  const c = ev.counts || {};
+  const keys = ev.keys || [];
+  const st = (t.ev && t.ev.state) || 'all';
+  let html = `<div class="sec2">4대 증빙 — 행별로 확인 <span class="muted" style="font-weight:400">${esc((ev.period || {}).label || '')} · 정상 ${c.all || 0}건</span></div>`;
+  html += `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">
+    <span class="chip ${st === 'all' ? 'on' : ''}" onclick="setTaxEvidenceState('all')">전체 ${esc(String(c.all || 0))}</span>
+    <span class="chip ${st === 'missing' ? 'on' : ''}" onclick="setTaxEvidenceState('missing')">하나라도 빠짐 ${esc(String(c.missing || 0))}</span>
+    <span class="chip ${st === 'complete' ? 'on' : ''}" onclick="setTaxEvidenceState('complete')">4대 완비 ${esc(String(c.complete || 0))}</span>
+  </div>`;
+  html += `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px;font-size:11.5px">
+    ${keys.map(k => `<span class="badge ${Number((tt.missing || {})[k.key]) ? 't-warn' : 't-ok'}">${esc(k.label)} 빠짐 ${esc(String(Number((tt.missing || {})[k.key]) || 0))}</span>`).join('')}
+    <span class="muted">· 완비 ${esc(String(tt.complete || 0))} · 일부 ${esc(String(tt.partial || 0))} · 전무 ${esc(String(tt.none || 0))}</span>
+  </div>`;
+  const rows = ev.rows || [];
+  html += `<div class="card" style="padding:8px 10px;overflow-x:auto"><table><thead><tr>
+    <th>일자</th><th>사업자</th><th>마켓</th><th>주문번호</th><th>상품명</th>
+    ${keys.map(k => `<th style="text-align:center">${esc(k.label)}</th>`).join('')}
+    <th class="n">결제액</th></tr></thead><tbody>
+    ${rows.length ? rows.map(r => `<tr><td>${esc(r.date)}</td><td>${esc(r.entity)}</td><td>${esc(r.market)}</td>
+      <td>${esc(r.orderNo)}</td><td>${esc((r.name || '').slice(0, 26))}</td>
+      ${keys.map(k => `<td style="text-align:center">${(r.evidence && r.evidence[k.key]) ? '<span style="color:#166534;font-weight:700">✓</span>' : '<span style="color:#b91c1c;font-weight:700">✗</span>'}</td>`).join('')}
+      <td class="n">${money_(r.pay)}</td></tr>`).join('')
+      : '<tr><td colspan="9" class="muted">조건에 맞는 주문이 없습니다.</td></tr>'}
+  </tbody></table></div>`;
+  html += `<div class="dlnote">${esc((ev.basis || {}).evidence || '')}</div>`;
+  return html;
+}
 
 async function loadTax(force) {
   const t = taxState_();
@@ -2033,6 +2111,7 @@ function taxHtml_() {
     ${miss ? `<button type="button" class="pj" data-miss="${t.missingOnly ? '0' : '1'}">${t.missingOnly ? '전체 주문 보기' : '증빙 누락 ' + miss + '건만 모아보기'} →</button>`
       : '<div class="pj" style="color:#166534">모든 주문에 증빙이 붙었어요</div>'}
   </div>`;
+  html += taxEvidenceHtml_();
   html += `<div class="sec2">계산 기준</div><div class="facts2">
     <div class="fr"><span class="fk">과세표준</span><span class="fv">Y = 총결제액 − 해외결제원화(T) − 배대지비(Q)</span></div>
     <div class="fr"><span class="fk">예상 부가세</span><span class="fv">Y × 1.5% · 간이과세 소매업 실효세율(15% × 10%)</span></div>
@@ -2196,6 +2275,22 @@ function mhBadge_(s, label) {
   return `<span class="hbadge ${cls}">${esc(label || cls)}</span>`;
 }
 
+/** 상태별 분포 — 10칸을 가로 막대 하나로(비율은 서버가 센 건수 그대로). */
+const MH_MIX_ORDER = ['신규', '배송준비', '배송중', '배송완료', '구매확정', '발송지연', '취소', '반품', '교환', '클레임', '기타'];
+const MH_MIX_TONE = { '신규': '#2563eb', '배송준비': '#0ea5e9', '배송중': '#14b8a6', '배송완료': '#22c55e', '구매확정': '#16a34a',
+  '취소': '#ef4444', '반품': '#f97316', '교환': '#a855f7', '클레임': '#dc2626', '기타': '#94a3b8' };
+function mhMixBar_(mix) {
+  const m = mix || {};
+  const total = Number(m.total || 0);
+  if (!total) return '';
+  const cells = MH_MIX_ORDER.filter(k => Number(m[k]) > 0).map(k =>
+    `<i style="flex:${Number(m[k])};background:${MH_MIX_TONE[k] || '#94a3b8'}" title="${esc(k)} ${m[k]}건"></i>`).join('');
+  const legend = MH_MIX_ORDER.filter(k => Number(m[k]) > 0)
+    .map(k => `${esc(k)} ${m[k]}`).join(' · ');
+  return `<div style="display:flex;gap:2px;height:8px;border-radius:999px;overflow:hidden;margin-top:8px" title="${esc(legend)}">${cells}</div>
+    <div class="muted" style="font-size:10.5px;margin-top:3px">${esc(legend)}</div>`;
+}
+
 function mhHtml_() {
   const m = mhState_();
   const d = m.data;
@@ -2212,25 +2307,40 @@ function mhHtml_() {
   html += `<div class="fresh2">${esc(d.period ? d.period.label : '')} · ${esc(d.stamp || '')} 기준 · 환율 ${esc(d.fx || '')}</div>`;
   html += `<div class="taxk">
     <div class="kc"><div class="k">매출</div><div class="v">${money_(a.pay)}</div><div class="s">정상 ${a.orders || 0}건</div></div>
+    <div class="kc"><div class="k">정산예정</div><div class="v">${money_(a.settled)}</div><div class="s">매출 − 마켓수수료</div></div>
+    <div class="kc"><div class="k">마켓수수료</div><div class="v">${money_(a.fee)}</div><div class="s">과세표준 Y = 매출 − 원가 − 배대지</div></div>
     <div class="kc"><div class="k">순마진</div><div class="v">${money_(a.margin)}</div><div class="s">Y − 마켓수수료</div></div>
     <div class="kc"><div class="k">평균 마진율</div><div class="v">${pct2_(a.marginRate)}</div><div class="s">${esc(a.stateLabel || '')}${a.reason ? ' · ' + esc(a.reason) : ''}</div></div>
     <div class="kc"><div class="k">취소·반품률</div><div class="v">${pct2_(a.cancelRate)}</div><div class="s">${a.canceled || 0}건 / ${(a.orders || 0) + (a.canceled || 0)}건</div></div>
   </div>`;
+  html += `<div class="sec2">전체 상태 분포</div>` + (mhMixBar_(a.mix) || '<div class="muted" style="margin:0 2px 8px">이 기간에 주문이 없어요.</div>');
   html += `<div class="sec2">사업자별</div>`;
   if (!(d.entities || []).length) html += '<div class="muted" style="margin:0 2px 8px">이 기간에 주문이 없어요.</div>';
   (d.entities || []).forEach(e => {
     html += `<div class="ecard2"><div class="eh"><span>${esc(e.name)}</span>${mhBadge_(e.state, e.stateLabel)}</div>
       <div class="eg2"><div>매출<b>${money_(e.pay)}</b></div><div>순마진<b>${money_(e.margin)}</b></div>
       <div>마진율<b>${pct2_(e.marginRate)}</b></div><div>주문<b>${e.orders || 0}건</b></div></div>
+      ${e.evidence ? `<div class="muted" style="margin-top:6px;font-size:11px">4대 증빙 — 완비 ${esc(String(e.evidence.complete || 0))} · 일부 ${esc(String(e.evidence.partial || 0))} · 전무 ${esc(String(e.evidence.none || 0))}</div>` : ''}
+      ${(e.markets || []).length ? `<div style="margin-top:8px">
+        <div class="muted" style="font-size:11px;margin-bottom:3px">마켓별 (정산예정·수수료·마진·클레임율)</div>
+        ${e.markets.map(m => `<div class="ntmk" title="${esc(m.market)} — 정산예정·수수료·마진·클레임율">
+          <b>${esc(m.market)}</b>
+          <span>${money_(m.pay)}</span>
+          <span class="muted">정산 ${money_(m.settled)} · 수수료 ${money_(m.fee)} · 마진 ${money_(m.margin)}(${pct2_(m.marginRate)}) · 주문 ${m.orders || 0} · 취소·반품 ${pct2_(m.cancelRate)}</span>
+        </div>`).join('')}
+      </div>` : ''}
+      ${e.mix ? mhMixBar_(e.mix) : ''}
       ${e.reason ? `<div class="muted" style="margin-top:6px;font-size:11px">${esc(e.reason)}</div>` : ''}</div>`;
   });
   html += `<div class="sec2">마켓별</div>`;
   if (!(d.markets || []).length) html += '<div class="muted" style="margin:0 2px 8px">이 기간에 주문이 없어요.</div>';
   (d.markets || []).forEach(k => {
     html += `<div class="mrow2"><div class="mh"><b>${esc(k.market)}</b>${mhBadge_(k.state, k.stateLabel)}</div>
-      <div class="mg2"><div>매출<b>${money_(k.pay)}</b></div><div>순마진<b>${money_(k.margin)}</b></div>
+      <div class="mg2"><div>매출<b>${money_(k.pay)}</b></div><div>정산예정<b>${money_(k.settled)}</b></div>
+      <div>수수료<b>${money_(k.fee)}</b></div><div>순마진<b>${money_(k.margin)}</b></div>
       <div>마진율<b>${pct2_(k.marginRate)}</b></div><div>주문<b>${k.orders || 0}건</b></div>
       <div>취소·반품<b>${pct2_(k.cancelRate)}</b></div></div>
+      ${k.mix ? mhMixBar_(k.mix) : ''}
       ${k.reason ? `<div class="muted" style="margin-top:6px;font-size:11px">${esc(k.reason)}</div>` : ''}</div>`;
   });
   const low = d.lowMargin || [];
@@ -3022,12 +3132,13 @@ async function render() {
     else if (S.tab === 'fwdapply') { await loadFwdQueue(); body = scrFwdApply(); }
     else if (S.tab === 'all') body = await scrAll();
     else if (S.tab === 'home') body = scrHome();
-    else if (S.tab === 'orders') { await loadOrders(); await loadVerify(); body = scrOrders(); }
+    else if (S.tab === 'orders') { await loadOrders(); await loadVerify(); await loadFx(); body = scrOrders(); }
     else if (S.tab === 'forwarders') { await loadForwarders(); body = scrForwarders(); }
     else if (S.tab === 'order') body = scrOrderCard();
     else if (S.tab === 'board') body = scrBoard();
     else if (S.tab === 'card') body = scrCard();
     else if (S.tab === 'alerts') body = scrAlerts();
+    else if (S.tab === 'notice') { await loadAlertCenter(); body = scrNotice(); }
     else if (S.tab === 'restock') body = scrRestock();
     else if (S.tab === 'money') body = scrMoney();
     else if (S.tab === 'new') body = scrNew();
@@ -3062,10 +3173,33 @@ async function reloadOrders() {
 }
 function setOrderTab(k) { S.of.tab = k; S.of.flag = 'all'; reloadOrders(); }
 function setOrderFlag(f) { S.of.flag = f; S.of.tab = 'all'; reloadOrders(); }
-function setOrderMarket(v) { S.of.market = v; reloadOrders(); }
+function setOrderMarket(v) { S.of.market = v; S.of.entity = ''; reloadOrders(); }
+function setOrderEntity(v) { S.of.entity = v; S.of.market = ''; reloadOrders(); }
+/** 오늘의 환율 — 설정_비용기준표/환율_모니터의 기준환율. 10분 캐시(가벼운 응답). */
+async function loadFx(force) {
+  const f = S.fx || (S.fx = { at: 0, data: null });
+  if (!force && f.data && Date.now() - f.at < 600000) return f.data;
+  try {
+    const d = await call('apiFxToday', {});
+    if (d && d.ok !== false) { f.data = d; f.at = Date.now(); }
+    else if (!f.data) f.data = d || { ok: false };
+  } catch (e) { if (!f.data) f.data = { ok: false, error: e.message }; }
+  return f.data;
+}
+function fxLine_() {
+  const d = S.fx && S.fx.data;
+  if (!d) return '';
+  if (d.ok === false) return `<span class="muted" title="${esc(d.error || '사유 없음')}">💱 환율을 읽지 못했습니다</span>`;
+  const rates = d.rates || [];
+  if (!rates.length) return `<span class="muted" title="${esc(d.reason || '')}">💱 기준환율 없음</span>`;
+  const pick = ['USD', 'JPY', 'CNY'].map(c => rates.filter(r => r.code === c)[0]).filter(Boolean);
+  const list = (pick.length ? pick : rates.slice(0, 3));
+  return `<span title="${esc((d.note || '') + (d.sources && d.sources.length ? ' · 출처 ' + d.sources.join('·') : ''))}">💱 <b>오늘의 환율</b> ${list.map(r => `${esc(r.code)} <b>${Number(r.rate).toLocaleString('ko-KR')}</b>`).join(' · ')} <span class="muted" style="font-size:11px">${esc(d.at || '')}</span></span>`;
+}
 function applyOrderFilter() {
   const g = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
   S.of.from = g('oFrom'); S.of.to = g('oTo'); S.of.q = g('oQ'); S.of.market = g('oMarket');
+  S.of.entity = g('oEntity');
   reloadOrders();
 }
 function orderRefused_(title, e) {
@@ -3199,6 +3333,14 @@ function orderStatusBadges_(o) {
 function orderFlagBadges_(o) {
   return (o.flags || []).map(f => `<span class="badge ${f === '역마진' ? 't-stop' : 't-warn'}">${esc(f)}</span>`).join(' ');
 }
+
+/** 통관부호 한 칸 — 워크메이트의 「통관조회」 자리. 서버 판정값(`customsState`)을 그대로 쓴다. */
+function orderCustomsBadge_(o) {
+  const st = String(o.customsState || '');
+  if (!st || st === '없음') return '<span class="badge t-muted">통관 없음</span>';
+  const tone = st === '형식일치' ? 't-ok' : (st.indexOf('불일치') >= 0 ? 't-stop' : 't-warn');
+  return `<span class="badge ${tone}" title="${esc(st)}">${esc(st === '형식일치' ? '형식일치' : st)}</span>`;
+}
 /** 발송기한 — 시트 열(shipDue)이 비어 있으면 진행상태 원문의 `발송기한 12-02` 를 쓴다. */
 function orderDue_(o) {
   if (o.shipDue) return dateShort_(o.shipDue);
@@ -3313,12 +3455,14 @@ function orderCoreRow_(o) {
     <td style="min-width:210px;max-width:340px">${withThumb_(o, `<b style="line-height:1.4">${esc(o.name || '')}</b>
       <div class="muted" style="font-size:10.5px;white-space:normal">${esc(o.optionInfo || '')}${o.qty && String(o.optionInfo || '').indexOf(String(o.qty)) < 0 ? ' · ' + esc(String(o.qty)) + '개' : ''}</div>`)}</td>
     <td style="white-space:nowrap">${esc(o.receiver || '—')}<div class="muted" style="font-size:10.5px">${esc(o.orderNo || '')}</div></td>
+    <td style="white-space:nowrap">${orderCustomsBadge_(o)}<div class="muted" style="font-size:10.5px">${esc(o.customsNo ? '등록됨' : '미등록')}</div></td>
+    <td style="white-space:nowrap"><span class="badge t-muted">${esc(o.sourceMarket || '구매처 없음')}</span><div class="muted" style="font-size:10.5px">${esc(o.orderId || '오더번호 없음')}</div></td>
     <td class="n" style="white-space:nowrap">${won(o.sales)}
       <div class="muted" style="font-size:10.5px">정산 ${won(o.settle)} · 마진 <span style="color:${moneyTone_(o.margin)}">${won(o.margin)}</span></div></td>
     <td style="white-space:nowrap">${esc(orderDue_(o))}</td>
     <td onclick="event.stopPropagation()" style="min-width:150px">${orderEditCell_(o, { key: 'carrier', kind: 'text' })}${orderEditCell_(o, { key: 'tracking', kind: 'text' })}</td>
     <td style="max-width:230px">${memo ? `<div class="clamp1" title="${esc(memo)}">${esc(memo)}</div>` : '<span class="muted">—</span>'}</td>
-  </tr>` + (open ? `<tr class="odet"><td colspan="9" style="padding:0;border-bottom:0">${orderDetail_(o)}</td></tr>` : '');
+  </tr>` + (open ? `<tr class="odet"><td colspan="11" style="padding:0;border-bottom:0">${orderDetail_(o)}</td></tr>` : '');
 }
 
 /** 서버 컬럼 44개 전체 표 — 컬럼 설정·CSV·일괄적용은 이 보기에서 그대로 쓴다. */
@@ -3350,6 +3494,7 @@ function scrOrdersBody_(o) {
   return `
   ${verifyCard_(S.vstatus)}
   <h2>🧾 주문 워크벤치 <span class="muted">${esc(d.stamp || '')} · ${d.total}건</span></h2>
+  <div class="row" style="margin-bottom:6px;font-size:12px">${fxLine_()}</div>
   <div class="row" style="margin-bottom:8px">
     <span class="chip ${S.of.flag === 'all' && S.of.tab === 'all' ? 'on' : ''}" onclick="setOrderTab('all')">전체 ${d.counts.all}</span>
     <span class="chip ${S.of.flag === 'normal' ? 'on' : ''}" onclick="setOrderFlag('normal')">정상 ${d.counts.normal}</span>
@@ -3365,7 +3510,14 @@ function scrOrdersBody_(o) {
     <div class="row" style="align-items:end">
       <label class="muted">조회기간<br><input type="date" id="oFrom" value="${esc(S.of.from)}"></label>
       <label class="muted">~<br><input type="date" id="oTo" value="${esc(S.of.to)}"></label>
-      <label class="muted">마켓<br><input id="oMarket" value="${esc(S.of.market)}" placeholder="예: 스마트스토어" style="width:120px"></label>
+      <label class="muted">사업자<br><select id="oEntity" onchange="setOrderEntity(this.value)">
+        <option value="">전체 사업자</option>
+        ${((d.facets || {}).entities || []).map(x => `<option value="${esc(x.name)}"${S.of.entity === x.name ? ' selected' : ''}>${esc(x.name)} (${x.count})</option>`).join('')}
+      </select></label>
+      <label class="muted">마켓<br><select id="oMarket" onchange="setOrderMarket(this.value)">
+        <option value="">전체 마켓</option>
+        ${((d.facets || {}).markets || []).map(x => `<option value="${esc(x.name)}"${S.of.market === x.name ? ' selected' : ''}>${esc(x.name)} (${x.count})</option>`).join('')}
+      </select></label>
       <label class="muted">검색어<br><input id="oQ" value="${esc(S.of.q)}" placeholder="주문번호·상품명·수취인 (콤마 다중)" style="width:220px"></label>
       <button class="btn primary" onclick="applyOrderFilter()">적용</button>
       <button class="btn" onclick="toggleColumns()">컬럼설정</button>
@@ -3401,7 +3553,7 @@ function scrOrdersBody_(o) {
       ? `<div class="plist" style="grid-template-columns:minmax(0,1fr)">${(d.rows || []).map(orderCard_).join('') || '<div class="empty">조건에 맞는 주문이 없습니다.</div>'}</div>`
       : `<table class="ocore"><thead><tr>
           <th style="width:26px">선택</th><th>상태</th><th>마켓</th><th>상품</th><th>수취인 · 주문번호</th>
-          <th style="text-align:right">결제 · 정산 · 마진</th><th>발송</th><th>송장</th><th>메모</th>
+          <th>통관</th><th>구매처 · 오더</th><th style="text-align:right">결제 · 정산 · 마진</th><th>발송</th><th>송장</th><th>메모</th>
         </tr></thead><tbody>${(d.rows || []).map(orderCoreRow_).join('')}</tbody></table>
         <div class="muted" style="margin-top:6px;font-size:11.5px">행을 누르면 상세(CS메모 전문·원가·소싱처·송장·통관부호)가 펼쳐집니다.</div>`)}
   <div class="row muted" style="margin-top:8px">
@@ -4908,9 +5060,9 @@ async function loadTimeline(card) {
    ─────────────────────────────────────────────────────────────── */
 const ALERT_POLL_MS = 45000;              // 30~60초 — 승인 범위 안
 const ALERT_SOUND_KEY = 'snm_alert_sound';
-const ALERT_KIND_ORDER = ['cancel', 'ret', 'exch', 'inquiry', 'new'];
-const ALERT_KIND_LABEL = { cancel: '취소', ret: '반품', exch: '교환', inquiry: '문의', new: '신규주문' };
-const ALERT_KIND_ICON = { cancel: '↩', ret: '↺', exch: '⇄', inquiry: '💬', new: '🛒' };
+const ALERT_KIND_ORDER = ['cancel', 'ret', 'exch', 'delay', 'inquiry', 'new'];
+const ALERT_KIND_LABEL = { cancel: '취소', ret: '반품', exch: '교환', delay: '발송지연', inquiry: '문의', new: '신규주문' };
+const ALERT_KIND_ICON = { cancel: '↩', ret: '↺', exch: '⇄', delay: '⏰', inquiry: '💬', new: '🛒' };
 // 알림 바 상태 — 타이머·직전 총건수(증가 판단)·펼침·음소거
 const AW = { timer: null, lastTotal: null, open: false, muted: false, audio: null, hidden: false, fails: 0 };
 
@@ -5173,6 +5325,15 @@ function alertPushButton_() {
 }
 function alertPaint_(d) {
   const box = document.getElementById('alertbar');
+  const has = d && d.ok !== false;
+  const total = has ? alertTotal_(d) : 0;
+  // 상단 🔔 배지 — 배너를 닫아 두어도 총건수는 계속 보인다(0건·못 읽음은 숨기지 않고 0으로 둔다).
+  const bell = document.getElementById('belln');
+  if (bell) {
+    bell.textContent = has ? String(total) : '—';
+    const btn = document.getElementById('bellbtn');
+    if (btn) btn.className = 'app-only' + (alertCalm_(d) ? '' : ' hot');
+  }
   if (!box) return;
   const html = alertBarHtml_(d);
   box.innerHTML = html;
@@ -5256,6 +5417,155 @@ function alertWatchStart_() {
   if (AW.timer) return;
   AW.muted = alertMuted_();
   if (typeof setInterval === 'function') AW.timer = setInterval(alertTick_, ALERT_POLL_MS);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   🔔 알림 센터 (2026-12-08)
+
+   대표 지시: "앱스를 워크메이트처럼 각각의 사업자별, 마켓별 주문이 들어오면 알람이 오게 만들고
+   주문관리·마켓분석·세금자료 만드는것을 추가 구현하되 uiux도 참고하자".
+
+   · 배너(위)는 작게 3~12건만 보여 준다. 이 화면은 **사업자·마켓으로 나누어** 지금 처리할 건을 보여 준다.
+   · 숫자는 전부 서버가 센 값이다(`apiAlertCenter` → `byEntity`·`byMarket`·`counts`).
+     화면은 다시 세지 않는다(0건으로 낙관하지 않고, 못 읽었으면 사유를 그대로 보여 준다).
+   · 처리(발주·송장·CS)는 여기서 하지 않는다 — 누르면 그 주문으로 가서 주문 워크벤치에서 한다.
+   ═══════════════════════════════════════════════════════════════════════ */
+function noticeState_() { return S.notice || (S.notice = { entity: '', market: '', kind: 'all', data: null, busy: false }); }
+
+async function loadAlertCenter(force) {
+  const n = noticeState_();
+  if (n.data && !force && !S.fresh) return n.data;
+  if (n.busy) return n.data;
+  n.busy = true;
+  try {
+    const d = await call('apiAlertCenter', { entity: n.entity, market: n.market, kind: n.kind,
+      fresh: !!(S.fresh || force) });
+    if (d && d.ok !== false) n.data = d;
+    else if (!n.data) n.data = d || { ok: false, error: '알림을 읽지 못했습니다' };
+    return n.data;
+  } catch (e) {
+    if (!n.data) n.data = { ok: false, error: e.message };
+    return n.data;
+  } finally { n.busy = false; }
+}
+
+function noticeSet_(key, val) {
+  const n = noticeState_();
+  n[key] = String(val || '');
+  n.data = null;
+  render();
+}
+
+/** 한 줄 — 종류·사업자·마켓·주문번호·상태·상품명. 누르면 그 주문으로 간다. */
+function noticeItemHtml_(it) {
+  const x = it || {};
+  const kind = ALERT_KIND_LABEL[x.kind] || x.kind || '';
+  const tone = (x.kind === 'cancel' || x.kind === 'ret') ? 't-stop'
+    : (x.kind === 'delay' ? 't-warn' : (x.kind === 'inquiry' ? 't-watch' : 't-new'));
+  const meta = [x.entity, x.market, x.date ? x.date + (Number(x.daysAgo) === 0 ? '(오늘)' : '') : ''].filter(Boolean).join(' · ');
+  return `<div class="nti" onclick="alertOpen_('${esc(x.no || '')}')" title="눌러서 그 주문으로">
+    <span class="ntk">${esc(ALERT_KIND_ICON[x.kind] || '•')}</span>
+    <span class="ntm"><b class="badge ${tone}">${esc(kind)}</b> <span class="ntn">${esc(x.name || '(상품명 없음)')}${x.option ? ' · ' + esc(x.option) : ''}</span>
+      <span class="muted" style="display:block;font-size:11px">${esc(meta)}${x.no ? ' · 주문 ' + esc(x.no) : ''}</span></span>
+    <span class="nts muted">${esc(x.status || '')}</span>
+  </div>`;
+}
+
+/** 한 사업자 카드 — 총건수·종류 칩·마켓 줄. 마켓 줄을 누르면 그 사업자×마켓만 본다. */
+function noticeEntityCard_(e, c) {
+  const agg = (e && e.entity) || '';
+  const total = Number((e && e.total) || 0);
+  const chips = ALERT_KIND_ORDER.filter(k => Number(e[k]) > 0).map(k =>
+    `<span class="ab-chip${(k === 'cancel' || k === 'ret') ? ' hot' : ''}">${esc(ALERT_KIND_ICON[k])} ${esc(ALERT_KIND_LABEL[k])} ${esc(String(e[k]))}</span>`).join('');
+  const rows = (c || []).map(m => `<div class="ntmk" onclick="noticeSet_('entity','${esc(agg)}');noticeSet_('market','${esc(m.market)}')">
+      <b>${esc(m.market)}</b><span>${esc(String(m.total))}건</span>
+      <span class="muted">${esc(ALERT_KIND_ORDER.filter(k => Number(m[k]) > 0).map(k => ALERT_KIND_LABEL[k] + ' ' + m[k]).join(' · '))}</span>
+    </div>`).join('');
+  return `<div class="ecard2">
+    <div class="eh"><span>${esc(agg)}</span><span class="badge ${total ? 't-warn' : 't-muted'}">${esc(String(total))}건</span></div>
+    <div class="row" style="gap:4px;flex-wrap:wrap;margin-top:2px">${chips || '<span class="muted">지금 처리할 건이 없습니다</span>'}</div>
+    ${rows ? `<div style="margin-top:6px">${rows}</div>` : ''}
+    ${total ? `<div class="row" style="margin-top:6px"><button class="btn" style="font-size:11.5px;padding:3px 8px" onclick="noticeSet_('entity','${esc(agg)}');noticeSet_('market','')">이 사업자만 보기</button></div>` : ''}
+  </div>`;
+}
+
+function scrNotice() {
+  const n = noticeState_();
+  const d = n.data;
+  if (!d) return '<div class="sempty"><b>알림을 모으는 중…</b><span>주문 장부를 한 번 읽어 사업자·마켓별로 나눕니다.</span></div>';
+  if (d.ok === false) {
+    return `<div class="card" style="border-color:#fecaca"><b>알림을 읽지 못했습니다</b>
+      <div class="muted" style="margin-top:6px">${esc(d.error || '사유 없음')}</div>
+      <div class="muted" style="font-size:11.5px;margin-top:4px">0건으로 그리지 않습니다 — 새로고침한 뒤 다시 보세요.</div>
+      <button class="btn" style="margin-top:8px" onclick="noticeSet_('kind','all')">↻ 다시 읽기</button></div>`;
+  }
+  const c = d.counts || {};
+  const total = ALERT_KIND_ORDER.reduce((s, k) => s + Number(c[k] || 0), 0);
+  const ents = d.byEntity || [];
+  const mks = d.byMarket || [];
+  const breaks = d.byEntityMarket || [];
+  const watch = d.watch || {};
+  let html = '';
+  // 머리 — 총건수·기준시각·감시 상태
+  html += `<h2>🔔 알림 센터 <span class="muted">${esc(d.at || '')} 기준 · 주문 ${esc(String(d.rows || 0))}건</span></h2>`;
+  html += `<div class="taxk" style="margin-bottom:10px">
+    <div class="kc"><div class="k">지금 처리할 건</div><div class="v">${esc(String(total))}건</div><div class="s">${esc(d.source === 'live' ? '방금 다시 셈' : '5분 감시 스냅숏')}</div></div>
+    <div class="kc"><div class="k">사업자</div><div class="v">${esc(String(ents.length))}곳</div><div class="s">${esc(ents.map(e => e.name + ' ' + e.total).join(' · ') || '없음')}</div></div>
+    <div class="kc"><div class="k">감시</div><div class="v">${watch.installed ? esc(String(watch.everyMinutes || 5)) + '분' : '꺼짐'}</div><div class="s">${watch.installed ? '구글 서버가 돌립니다(PC 꺼져도)' : '5분 감시 트리거 미설치'}</div></div>
+    <div class="kc"><div class="k">이메일 알림</div><div class="v">${watch.emailOn ? '켜짐' : '꺼짐'}</div><div class="s">${esc(watch.emailOn ? watch.emailTo : '앱에서 보는 것으로 충분하면 그대로 두세요')}</div></div>
+  </div>`;
+  // 사업자 칩
+  html += `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">
+    <span class="chip ${!n.entity ? 'on' : ''}" onclick="noticeSet_('entity','')">전체 사업자</span>
+    ${ents.map(e => `<span class="chip ${n.entity === e.name ? 'on' : ''}" onclick="noticeSet_('entity','${esc(e.name)}');noticeSet_('market','')">${esc(e.name)} ${esc(String(e.total))}</span>`).join('')}
+  </div>`;
+  // 마켓 칩
+  html += `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">
+    <span class="chip ${!n.market ? 'on' : ''}" onclick="noticeSet_('market','')">전체 마켓</span>
+    ${mks.map(m => `<span class="chip ${n.market === m.name ? 'on' : ''}" onclick="noticeSet_('market','${esc(m.name)}')">${esc(m.name)} ${esc(String(m.total))}</span>`).join('')}
+  </div>`;
+  // 종류 칩
+  html += `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">
+    <span class="chip ${n.kind === 'all' ? 'on' : ''}" onclick="noticeSet_('kind','all')">전체 종류</span>
+    ${ALERT_KIND_ORDER.map(k => `<span class="chip ${n.kind === k ? 'on' : ''}" onclick="noticeSet_('kind','${k}')">${esc(ALERT_KIND_ICON[k])} ${esc(ALERT_KIND_LABEL[k])} ${esc(String(c[k] || 0))}</span>`).join('')}
+  </div>`;
+  // 사업자 카드(필터가 없을 때) — 사업자 안의 마켓까지
+  if (!n.entity && ents.length) {
+    html += `<div class="sec2">사업자별</div><div class="ecards" style="display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">`
+      + ents.map(e => noticeEntityCard_(e, breaks.filter(b => b.entity === e.name))).join('') + '</div>';
+  }
+  // 목록
+  const items = d.items || [];
+  html += `<div class="sec2">지금 처리할 주문 ${esc(String(items.length))}건${n.entity || n.market || n.kind !== 'all' ? ' (필터)' : ''}</div>`;
+  html += `<div class="card" style="padding:2px 8px">${items.length ? items.map(noticeItemHtml_).join('') : '<div class="muted" style="padding:10px 2px">조건에 맞는 알림이 없습니다.</div>'}</div>`;
+  if (Number(d.live || 0) > items.length) {
+    html += `<div class="muted" style="font-size:11.5px;margin-top:4px">보관된 알림 ${esc(String(d.live))}건 중 위 ${esc(String(items.length))}건만 보여 줍니다 — 필터를 좁히면 더 볼 수 있어요.</div>`;
+  }
+  // 처리 안내
+  html += `<div class="card" style="margin-top:10px;font-size:12px">
+    <b>어떻게 처리하나</b>
+    <div class="muted" style="margin-top:4px">
+      · <b>신규주문</b> → 주문 워크벤치에서 발주·송장을 넣습니다.  
+      · <b>발송지연</b> → 구매자 안내 후 대체 소싱·일정 안내(선취소 금지 — 판매자 귀책 페널티).  
+      · <b>취소·반품·교환·문의</b> → 주문 상세의 CS메모를 보고 답합니다(원문은 덮지 않습니다).
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn primary" onclick="alertOpen_('')">주문 워크벤치로</button>
+      <button class="btn" onclick="noticeSet_('kind','all')">↻ 지금 다시 읽기</button>
+      <button class="btn" onclick="alertSetMuted_(${AW.muted ? 'false' : 'true'})">${AW.muted ? '🔇 소리 켜기' : '🔊 소리 끄기'}</button>
+      ${alertPushButton_()}
+    </div>
+  </div>`;
+  // 최근 알림_이력
+  const hist = d.history || { rows: [] };
+  html += `<div class="sec2">최근 알림 기록 (알림_이력)</div>`;
+  if (!hist.ok) html += `<div class="muted" style="font-size:12px">${esc(hist.reason || '기록을 읽지 못했습니다')}</div>`;
+  else if (!(hist.rows || []).length) html += '<div class="muted" style="font-size:12px">아직 감시가 남긴 기록이 없습니다 — 트리거가 한 번 돌면 여기에 쌓입니다.</div>';
+  else html += `<div class="card" style="font-size:11.5px;padding:6px 10px">${hist.rows.map(r => `<div style="padding:3px 0;border-bottom:1px solid var(--line)"><span class="muted">${esc(r.at || '')}</span> ${esc(r.reason || '')}</div>`).join('')}</div>`;
+  html += `<p class="muted" style="margin-top:10px;font-size:11.5px;line-height:1.6">
+    알림은 <b>새 주문·발송지연·취소·반품·교환·문의</b>만 올립니다. 끝난 일(취소완료·7일 지난 건)은 세지 않습니다.  
+    개인정보(수취인·주소·통관부호)는 알림에 넣지 않습니다.</p>`;
+  return html;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -5528,6 +5838,9 @@ async function refresh() {
     // 5단계 화면·⑤ 집계도 시트에서 다시 — 캐시를 비우고 지금 화면을 다시 그린다(스펙 §1-6 '실시간').
     S.stageData = {}; S.stageCounts = null; S.item = null;
     S.tax.data = null; S.mh.data = null;
+    if (S.tax && S.tax.ev) S.tax.ev = { data: null, state: S.tax.ev.state || 'all', busy: false };
+    if (S.notice) S.notice.data = null;
+    await loadFx(true);
     render();
     stageWarm_();
     alertPaint_(S.orderAlerts);
