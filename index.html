@@ -580,7 +580,72 @@
       .taxk .v{font-size:15px}
       .bizgrid{grid-template-columns:1fr}
     }
-  </style>
+  .ns11-catalog{max-width:min(640px,calc(100vw - 20px));width:100%;max-height:86vh;padding:14px;border:1px solid var(--line,#999);border-radius:12px;background:var(--card,Canvas);color:var(--text,CanvasText);box-sizing:border-box}
+.ns11-catalog::backdrop{background:rgba(0,0,0,.58)}
+.ns11-catalog .ns11-bar{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.ns11-catalog h2,.ns11-catalog p{margin:0 0 6px}
+.ns11-catalog button,#ns11Launch{min-height:44px;padding:6px 12px;white-space:nowrap}
+.ns11-catalog button:focus-visible,#ns11Launch:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.ns11-catalog .ns11-rows{padding:0;list-style:none;margin:8px 0;overflow:auto;overscroll-behavior:contain;max-height:55vh;max-height:55dvh}
+.ns11-catalog li{border-bottom:1px solid var(--line,#999);padding:9px 2px;overflow-wrap:anywhere;line-height:1.4}
+.ns11-catalog li small{display:block}
+.ns11-catalog .ns11-nav{align-items:stretch;flex-wrap:wrap}
+@media (max-width:400px){.ns11-catalog .ns11-nav button{flex:1}}
+    /* ── UI v2 (panels) — 6패널 껍데기 (2026-12-09 Phase 1) ───────────────────────
+       `?ui=panel` 로 열었을 때만 body 에 .ui-panel 이 붙는다. 플래그가 없으면 이 규칙은
+       하나도 걸리지 않는다(기존 화면 100% 그대로). 껍데기 DOM 은 Panel.html 끝 블록이 만든다. */
+    #pstat,#pseg,#pnote,#pbot,#pnav{display:none}
+    body.ui-panel #pstat{display:flex;align-items:center;gap:6px;padding:3px 12px;font-size:11px;
+      color:var(--sub);background:#fff;border-bottom:1px solid var(--line);flex:0 0 auto;
+      cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #pstat .dot{width:7px;height:7px;border-radius:50%;background:#9ca3af;flex:0 0 auto}
+    #pstat.ok .dot{background:#16a34a}    #pstat.warn .dot{background:#f59e0b}
+    #pstat.bad{color:var(--urgent);background:var(--urgentbg)}  #pstat.bad .dot{background:#dc2626}
+    body.ui-panel #pseg{display:flex;gap:6px;overflow-x:auto;padding:6px 10px;background:var(--bg);
+      border-bottom:1px solid var(--line);flex:0 0 auto;-webkit-overflow-scrolling:touch}
+    #pseg button{flex:0 0 auto;min-height:36px;padding:6px 12px;border-radius:999px;
+      border:1px solid var(--line);background:#fff;font-size:12px;color:#374151;cursor:pointer;
+      display:inline-flex;align-items:center;gap:5px;font-family:inherit;white-space:nowrap}
+    #pseg button.on{background:var(--dark);color:#fff;border-color:var(--dark);font-weight:700}
+    #pseg .pb,#pnav .pb,#pbot .pb{font-size:10.5px;font-weight:700;background:#fee2e2;color:#991b1b;
+      border-radius:999px;padding:1px 6px}
+    body.ui-panel #pnote.on{display:block;padding:6px 12px;font-size:11px;color:var(--warn);
+      background:#fffbeb;border-bottom:1px solid #fde68a;flex:0 0 auto}
+    body.ui-panel #pnav{display:block;width:216px;flex:0 0 216px;background:#fff;
+      border-right:1px solid var(--line);padding:8px;overflow-y:auto}
+    #pnav .pp,#pnav .ps{display:flex;align-items:center;gap:7px;padding:9px;border-radius:10px;
+      cursor:pointer;font-size:12.5px;color:#374151;line-height:1.25}
+    #pnav .ps{padding:7px 9px 7px 24px;font-size:12px;color:#4b5563}
+    #pnav .pp:hover,#pnav .ps:hover{background:#f3f4f6}
+    #pnav .pp.on{background:var(--dark);color:#fff;font-weight:700}
+    #pnav .ps.on{background:#eef2ff;color:var(--brand);font-weight:700}
+    #pnav .pb{margin-left:auto}
+    #pnav .pp.on .pb{background:#fff;color:var(--dark)}
+    #pnavfold{display:block;width:100%;margin:0 0 6px;padding:6px;border:1px solid var(--line);
+      background:#fff;border-radius:8px;font-size:12px;cursor:pointer;color:var(--sub)}
+    body.ui-panel.ui-rail #pnav{width:64px;flex-basis:64px;padding:8px 4px}
+    body.ui-panel.ui-rail #pnav .lb,body.ui-panel.ui-rail #pnav .ps,
+    body.ui-panel.ui-rail #pnav .pb{display:none}
+    body.ui-panel.ui-rail #pnav .pp{justify-content:center;font-size:17px;padding:11px 0}
+    body.ui-panel #stagebar,body.ui-panel #subtabs,body.ui-panel #sysstrip,
+    body.ui-panel #nav{display:none!important}
+    body.locked #pstat,body.locked #pseg,body.locked #pnote,body.locked #pbot,
+    body.locked #pnav{display:none!important}
+    @media (max-width:768px){
+      body.ui-panel #pnav{display:none}
+      body.ui-panel #pbot{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:11;
+        background:#fff;border-top:1px solid var(--line);padding:4px 2px 6px;
+        padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+      #pbot button{flex:1;min-height:48px;display:flex;flex-direction:column;align-items:center;
+        justify-content:center;gap:1px;background:none;border:0;font-size:10px;color:#4b5563;
+        position:relative;font-family:inherit;cursor:pointer;padding:6px 2px}
+      #pbot button .i{font-size:17px;line-height:1}
+      #pbot button.on{color:var(--brand);font-weight:800}
+      #pbot button .pb{position:absolute;top:2px;right:calc(50% - 22px)}
+      #pbot button.on .pb{background:var(--brand);color:#fff}
+      body.ui-panel main{padding-bottom:calc(104px + env(safe-area-inset-bottom,20px))}
+    }
+</style>
 </head>
 <body>
 
@@ -629,6 +694,19 @@
   <main id="main"><div class="empty">불러오는 중…</div></main>
 </div>
 
+<dialog class="ns11-catalog" id="ns11Catalog" aria-labelledby="ns11Title">
+  <header class="ns11-bar">
+    <div><h2 id="ns11Title" tabindex="-1">11번가 DB 상품 조회</h2><p>읽기 전용 · 기존 시트 상품과 설정은 그대로 유지됩니다.</p></div>
+    <button type="button" id="ns11Close">닫기</button>
+  </header>
+  <div id="ns11Status" role="status" aria-live="polite"></div>
+  <ul id="ns11Rows" class="ns11-rows" aria-label="11번가 상품"></ul>
+  <nav class="ns11-bar ns11-nav" aria-label="11번가 페이지">
+    <button type="button" id="ns11Prev" disabled>이전</button>
+    <button type="button" id="ns11Reset" disabled>처음부터</button>
+    <button type="button" id="ns11Next" disabled>다음</button>
+  </nav>
+</dialog>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1112,6 +1190,7 @@ function isAdmin_() { return !!(S.me && S.me.role === 'admin'); }
 
 /** 로그아웃 — 두 번 눌러 확인한다(폰에서 새로고침 옆이라 잘못 누르기 쉽다). */
 function logout_() {
+  ns11Close_();
   const b = document.getElementById('lg-out');
   if (b && b.dataset.armed !== '1') {
     b.dataset.armed = '1'; b.textContent = '로그아웃 확인';
@@ -1185,6 +1264,7 @@ function lastMode_() {
 
 /** 로그인 카드 — 시트 데이터를 한 글자도 그리지 않는다. 화면은 login | key | signup | setup 네 가지. */
 function showLogin_(opts) {
+  ns11Close_();
   const o = opts || {};
   if (o.view) S.authView = o.view;
   else if (S.authView === 'signup' || S.authView === 'setup') S.authView = 'login';
@@ -1560,6 +1640,104 @@ function call(fn) {
       return d;
     });
 }
+/* <ns11-catalog> */
+const ns11State_ = { trail: [null], index: 0, next: null, busy: false, generation: 0 };
+const ns11El_ = id => document.getElementById('ns11' + id);
+function ns11Buttons_() {
+  ns11El_('Prev').disabled = ns11State_.busy || ns11State_.index < 1;
+  ns11El_('Next').disabled = ns11State_.busy || !ns11State_.next;
+  ns11El_('Reset').disabled = ns11State_.busy;
+}
+function ns11Close_() {
+  ns11State_.generation++;
+  ns11State_.trail = [null];
+  ns11State_.index = 0;
+  ns11State_.next = null;
+  ns11State_.busy = false;
+  const dialog = ns11El_('Catalog');
+  if (!dialog) return;
+  ns11El_('Rows').textContent = '';
+  ns11El_('Rows').setAttribute('aria-busy', 'false');
+  ns11El_('Status').textContent = '';
+  if (dialog.open) dialog.close();
+  ns11Buttons_();
+}
+function ns11Text_(code) {
+  if (code === 'db_off' || code === 'no_route') return '아직 11번가 DB 조회가 켜지지 않았습니다.';
+  if (['bad_key', 'db_needs_user', 'db_business_denied', 'db_market_denied', 'gas_read_unbound',
+       'gas_read_business_mismatch'].includes(code)) return '현재 계정은 이 조회를 사용할 수 없습니다.';
+  if (code === 'db_page_changed') return '조회 중 상품이 갱신됐습니다. 처음부터 다시 조회해 주세요.';
+  if (code === 'db_catalog_mixed_scope') return '다른 마켓 데이터가 감지되어 11번가 조회를 중단했습니다.';
+  return '11번가 DB에 연결하지 못했습니다. 잠시 뒤 처음부터 다시 조회해 주세요.';
+}
+async function ns11Load_(index) {
+  const dialog = ns11El_('Catalog');
+  if (!dialog || !dialog.open || ns11State_.busy || index < 0 || index >= ns11State_.trail.length) return;
+  const current = ++ns11State_.generation;
+  const cred = S.key;
+  const token = ns11State_.trail[index];
+  const list = ns11El_('Rows'), status = ns11El_('Status');
+  ns11State_.busy = true;
+  ns11State_.next = null;
+  list.textContent = '';
+  list.setAttribute('aria-busy', 'true');
+  status.textContent = '11번가 상품을 불러오는 중…';
+  ns11Buttons_();
+  const currentResponse = () => current === ns11State_.generation && cred === S.key && dialog.open;
+  try {
+    const data = apiBase_() ? await call('apiDb11stCatalog', token) : await call('apiDb11stCatalogWithSession', cred, token);
+    if (!currentResponse()) return;
+    if (!data || !data.ok || !data.readOnly || data.market !== '11st' || !Array.isArray(data.rows)) {
+      status.textContent = ns11Text_(data && data.code);
+      return;
+    }
+    ns11State_.index = index;
+    ns11State_.next = data.next || null;
+    ns11State_.trail = ns11State_.trail.slice(0, index + 1);
+    if (data.next) ns11State_.trail.push(data.next);
+    for (const item of data.rows) {
+      const li = document.createElement('li');
+      const title = document.createElement('strong');
+      const info = document.createElement('small');
+      title.textContent = item.title || '이름 없음';
+      info.textContent = [item.productNo || '상품번호 없음', item.status || '판매 상태 미확인',
+        item.salePrice ? item.salePrice + '원' : '판매가 미확인'].join(' · ');
+      li.append(title, info);
+      list.appendChild(li);
+    }
+    const previous = token ? token.consumed : 0;
+    status.textContent = data.rows.length ?
+      (index + 1) + '페이지 · ' + (previous + 1) + '–' + (previous + data.rows.length) + '번째 상품' +
+        (Number.isInteger(data.total) ? ' · 전체 ' + data.total.toLocaleString('ko-KR') + '건' : '') : '등록된 11번가 상품이 없습니다.';
+  } catch (err) {
+    if (currentResponse()) status.textContent = ns11Text_(err && err.code);
+  } finally {
+    if (currentResponse()) {
+      ns11State_.busy = false;
+      list.setAttribute('aria-busy', 'false');
+      ns11Buttons_();
+    }
+  }
+}
+function ns11Open_() {
+  const dialog = ns11El_('Catalog');
+  if (!dialog || !S.key || dialog.open) return;
+  if (typeof dialog.showModal !== 'function') { toast('이 화면은 최신 앱 또는 브라우저에서 열어 주세요.'); return; }
+  dialog.showModal();
+  ns11El_('Title').focus();
+  ns11Load_(0);
+}
+document.addEventListener('click', e => {
+  const btn = e.target && e.target.closest ? e.target.closest('#ns11Launch,#ns11Close,#ns11Prev,#ns11Next,#ns11Reset') : null;
+  if (!btn || btn.disabled) return;
+  if (btn.id === 'ns11Launch') ns11Open_();
+  else if (btn.id === 'ns11Close') ns11Close_();
+  else if (btn.id === 'ns11Prev') ns11Load_(ns11State_.index - 1);
+  else if (btn.id === 'ns11Next') ns11Load_(ns11State_.index + 1);
+  else if (btn.id === 'ns11Reset') { ns11State_.trail = [null]; ns11State_.index = 0; ns11Load_(0); }
+});
+ns11El_('Catalog').addEventListener('cancel', e => { e.preventDefault(); ns11Close_(); });
+/* </ns11-catalog> */
 function toast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg; t.classList.add('on');
@@ -4856,6 +5034,7 @@ function scrSettings() {
   if (isAdmin_() && !S.users && !S.usersBusy) setTimeout(loadUsers, 0);   // 명단은 화면을 그린 뒤에 따로
   return `
   <h2>설정 · 기준</h2>
+  <button class="btn" type="button" id="ns11Launch">11번가 DB 상품 조회</button>
   ${usersCard_()}
   <div class="card">
     <h2>💱 기준 환율 <span class="muted">설정_비용기준표 A63:C71 · 상품마스터 O열이 이 값을 참조</span></h2>
@@ -5877,6 +6056,481 @@ function startApp_() {
   showLogin_({});
 }
 startApp_();
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   UI v2 (panels) — 6패널 껍데기 · 주소(#/p/…) 라우터 · Phase 1
+   ───────────────────────────────────────────────────────────────────────────
+   켜는 법: 주소 끝에 `?ui=panel` (예: https://scokeepa.github.io/snm-view/?ui=panel).
+   **플래그가 없으면 이 블록은 아무것도 하지 않는다** —지금 화면이 100% 그대로다(기본값 무변경).
+
+   무엇을 하나 (설계 work/apps_uiux_research/DESIGN_SPEC.md §7-1 P1-2)
+    · 1층 내비 = 패널 6(홈·소싱·상품·주문·정산·설정). 폰은 하단 6칸, PC 는 좌측 2단(접으면 아이콘 레일).
+    · 패널 안 화면 = 상단 세그먼트(최대 5칸). 화면 본문은 **기존 렌더러를 그대로** 부른다
+      (Phase 1 은 껍데기·내비·URL 만 바꾼다 — 새 화면 내용을 만들지 않는다).
+    · 주소는 `#/p/{패널}/{화면}[/{id}]`. 이동은 pushState(뒤로가기 = 이전 화면).
+      옛 주소(#/s/1~5 · #/i/{id} · #/all · #/fwdapply)는 새 주소로 리다이렉트한다.
+    · 배지 = 서버가 센 숫자만(badgeNum_ · apiStage counts). 0 은 그리지 않는다.
+
+   지키는 선
+    · 기존 함수 본문을 고치지 않는다 — render() 를 **감싸서** 앞(주소 해석)·뒤(껍데기 그리기)만 한다.
+    · 판정·임계값을 만들지 않는다. 개인정보를 주소에 넣지 않는다(상품번호·행번호만).
+    · 화면이 부르는 API 는 한 문(call)으로만 — apiPanels 1개(읽기 전용)를 더한다.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+// <panel-route>
+/**
+ * 구 서버 폴백 — apiPanels 가 오기 전(재배포 전 캐시된 새 화면)에도 내비·주소가 서게 한다.
+ * 서버 응답(Panels.gs)과 **같은 이름·같은 순서**여야 한다(계약 테스트가 대조한다).
+ * `tab` = Phase 1 에서 본문을 그릴 기존 렌더러, `view` = ⑤ 알약, `flag` = 주문 보기.
+ */
+const PANELS_FALLBACK = [
+  { n: 0, key: 'home', label: '홈', short: '홈', icon: '🏠', tagline: '오늘 뭘 해야 하나', screens: [
+    { key: 'todo', label: '오늘 할 일', tab: 's3', badge: 'today',
+      note: 'Phase 1 — 지금은 ③ 주문·발주 화면을 그대로 보여 줍니다. 오늘 할 일 전용 화면은 Phase 2 에서 만듭니다.' },
+    { key: 'now', label: '현황', tab: 'home', badge: '', note: '' },
+    { key: 'notice', label: '알림', tab: 'notice', badge: 'alerts', note: '' }] },
+  { n: 1, key: 'sourcing', label: '소싱·등록', short: '소싱', icon: '🛒', tagline: '무엇을 팔까 — 골라서 올린다', screens: [
+    { key: 'market', label: '시장 신호', tab: 'home', badge: '',
+      note: '지금은 마켓분석(현황) 화면을 그대로 보여 줍니다.' },
+    { key: 'register', label: '등록', tab: 'new', badge: '', note: '' },
+    { key: 'restock', label: '재입고', tab: 'restock', badge: 'restock', note: '' },
+    { key: 'templates', label: '등록 기준', tab: 's1', badge: '',
+      note: '① 설정·템플릿 화면을 그대로 보여 줍니다 — 배대지 설정도 이 화면 안에 있습니다.' }] },
+  { n: 2, key: 'products', label: '상품·마진·재고', short: '상품', icon: '📦', tagline: '올린 것이 지금 돈이 되나', screens: [
+    { key: 'list', label: '상품', tab: 'board', badge: '', note: '' },
+    { key: 'item', label: '상품 상세', tab: 'item', badge: '', note: '' },
+    { key: 'alerts', label: '경보', tab: 'alerts', badge: 'alerts', note: '' },
+    { key: 'stock', label: '재고 감시', tab: 'alerts', badge: '',
+      note: '재고 감시 전용 화면은 Phase 2 에서 만듭니다 — 지금은 경보 화면을 보여 줍니다.' },
+    { key: 'catalog', label: '마켓 상품 조회', tab: 'settings', badge: '',
+      note: '11번가 조회는 지금 설정 화면 안 버튼입니다 — Phase 2 에서 이 화면으로 분리합니다.' }] },
+  { n: 3, key: 'orders', label: '주문·배송·배대지', short: '주문', icon: '🧾', tagline: '사서 보내고 받는다', screens: [
+    { key: 'orders', label: '주문', tab: 'orders', badge: 'claims', note: '' },
+    { key: 'order', label: '주문 상세', tab: 'order', badge: '', note: '' },
+    { key: 'claims', label: '클레임·문의', tab: 'orders', flag: 'claim', badge: 'claims',
+      note: '주문 화면을 클레임 보기로 엽니다. 클레임 전용 화면은 Phase 2 에서 만듭니다.' },
+    { key: 'fwdapply', label: '배대지 신청서', tab: 'fwdapply', badge: '', note: '' },
+    { key: 'forwarders', label: '배대지 현황', tab: 'forwarders', badge: '', note: '' }] },
+  { n: 4, key: 'money', label: '정산·세무·분석', short: '정산', icon: '💰', tagline: '돈이 맞나 — 마감·신고·어디서 버나', screens: [
+    { key: 'settle', label: '정산·마감', tab: 'money', badge: 'settle', note: '' },
+    { key: 'cost', label: '매입가 미입력', tab: 'home', badge: '',
+      note: '매입가 미입력은 지금 현황(마켓분석) 화면 안 블록입니다 — Phase 2 에서 분리합니다.' },
+    { key: 'tax', label: '세금·신고자료', tab: 's5', view: 'tax', badge: '', note: '' },
+    { key: 'analysis', label: '마켓·사업자 분석', tab: 's5', view: 'analysis', badge: '', note: '' }] },
+  { n: 5, key: 'settings', label: '설정·연동', short: '설정', icon: '⚙️', tagline: '한 번만 준비 — 가끔 본다', screens: [
+    { key: 'markets', label: '사업자·마켓', tab: 'settings', badge: '', note: '' },
+    { key: 'forwarders', label: '배대지 설정', tab: 's1', badge: '',
+      note: '배대지 설정은 ① 설정·템플릿 화면 안 블록입니다.' },
+    { key: 'account', label: '계정·권한', tab: 'settings', badge: '',
+      note: '계정·권한은 지금 설정 화면 안 사용자 관리 카드입니다(관리자만 보입니다).' },
+    { key: 'diag', label: '진단', tab: 'settings', badge: '',
+      note: '영역 계약·경계 문단은 지금 설정 화면 아래에 있습니다.' }] }
+];
+
+/** 옛 주소 → 새 주소(서버 SP_PANEL_LEGACY 와 같은 표). */
+const PANEL_LEGACY_FALLBACK = {
+  '#/s/1': '#/p/1/templates',
+  '#/s/2': '#/p/1/register',
+  '#/s/3': '#/p/3/orders',
+  '#/s/4': '#/p/3/forwarders',
+  '#/s/5': '#/p/4/settle',
+  '#/all': '#/p/0/todo#all',
+  '#/fwdapply': '#/p/3/fwdapply',
+  '?tab=home': '#/p/4/analysis',
+  '#/i/{id}': '#/p/2/item/{id}'
+};
+
+function panelOf_(list, n) {
+  const arr = list || [];
+  const k = Number(n);
+  for (let i = 0; i < arr.length; i++) if (Number(arr[i].n) === k) return arr[i];
+  return null;
+}
+
+function panelScreenOf_(list, n, key) {
+  const p = panelOf_(list, n);
+  if (!p) return null;
+  const arr = p.screens || [];
+  for (let i = 0; i < arr.length; i++) if (arr[i].key === key) return arr[i];
+  return null;
+}
+
+/** 한 패널 안에서 지금 상태(탭·⑤보기·주문보기)에 맞는 화면을 찾는다. */
+function panelMatchIn_(p, tab, s5, flag) {
+  const list = (p && p.screens) || [];
+  const f = String(flag || '');
+  let plain = null;
+  for (let i = 0; i < list.length; i++) {
+    const s = list[i];
+    if (s.tab !== tab) continue;
+    if (s.view && s.view !== s5) continue;
+    if (s.flag) { if (f && s.flag === f) return s; continue; }   // 클레임 보기처럼 보기가 정해진 화면
+    if (!plain) plain = s;
+  }
+  return plain;
+}
+
+function panelUrlOf_(n, key, id, all) {
+  const num = Number(n) || 0;
+  let u = '#/p/' + num + '/' + String(key || 'todo');
+  const s = (id === undefined || id === null) ? '' : String(id);
+  if (s !== '') u += '/' + encodeURIComponent(s);
+  if (all) u += '#all';
+  return u;
+}
+
+/** `#/p/2/item/SRC-1` → {panel:2, screen:'item', id:'SRC-1', all:false}. 아니면 null. */
+function panelParseHash_(h) {
+  const m = /^#\/p\/([0-5])\/([a-z]+)(?:\/([^#?]+))?(#all)?$/.exec(String(h || ''));
+  if (!m) return null;
+  return { panel: Number(m[1]), screen: m[2], id: m[3] ? decodeURIComponent(m[3]) : '', all: !!m[4] };
+}
+
+/** 옛 주소(#/s/3 · #/i/{id} · #/all · #/fwdapply) → 새 경로. 모르면 null. */
+function panelLegacyRoute_(h, table) {
+  const t = table || PANEL_LEGACY_FALLBACK;
+  const x = String(h || '');
+  const keys = Object.keys(t);
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    if (k.indexOf('{id}') >= 0) {
+      const parts = k.split('{id}');
+      const pre = parts[0], post = parts[1] || '';
+      if (x.length > pre.length + post.length && x.indexOf(pre) === 0
+        && x.slice(x.length - post.length) === post) {
+        const id = x.slice(pre.length, x.length - post.length);
+        const r = panelParseHash_(String(t[k]).replace('{id}', encodeURIComponent(id)));
+        if (r) return r;
+      }
+      continue;
+    }
+    if (x === k) {
+      const r = panelParseHash_(t[k]);
+      if (r) return r;
+    }
+  }
+  return null;
+}
+
+/**
+ * 지금 화면 상태(S.tab·⑤보기·주문보기·상세 id) → 패널 경로.
+ * 지금 패널을 먼저 본다(같은 탭이 두 패널에 있을 수 있다 — s1 = 등록 기준 / 배대지 설정).
+ */
+function panelStateRoute_(list, panelN, tab, s5, itemId, orderRow, flag, cardId) {
+  const cur = Number(panelN) || 0;
+  if (tab === 'all') return { panel: 0, screen: 'todo', all: true };
+  if (tab === 'card') return { panel: 2, screen: 'item', id: String(cardId || itemId || '') };
+  if (tab === 's5') {
+    const v = String(s5 || 'settle');
+    return { panel: 4, screen: v === 'tax' ? 'tax' : (v === 'analysis' ? 'analysis' : 'settle') };
+  }
+  if (tab === 'item') return { panel: 2, screen: 'item', id: String(itemId || '') };
+  if (tab === 'order') return { panel: 3, screen: 'order', id: String(orderRow || '') };
+  const hit = panelMatchIn_(panelOf_(list, cur), tab, s5, flag);
+  if (hit) return { panel: cur, screen: hit.key };
+  const arr = list || [];
+  for (let i = 0; i < arr.length; i++) {
+    const m = panelMatchIn_(arr[i], tab, s5, flag);
+    if (m) return { panel: Number(arr[i].n), screen: m.key };
+  }
+  return { panel: 0, screen: 'todo' };
+}
+
+/** 화면 하나를 지금 상태에 앉힌다(기존 렌더러가 읽는 값만 바꾼다 — 화면 내용은 만들지 않는다). */
+function panelApply_(scr, id) {
+  const s = scr || {};
+  const tab = String(s.tab || 'home');
+  S.tab = tab;
+  S.s5 = s.view || 'settle';
+  if (tab === 'item') { S.itemId = String(id || ''); S.itemRow = 0; S.item = null; }
+  else if (tab === 'order') { S.orderRow = Number(id) || null; S.orderDetail = null; }
+  if (tab === 'orders') { S.of.flag = s.flag || 'all'; S.of.tab = 'all'; }
+  navTop_();                                  // 화면이 바뀌면 맨 위에서 시작한다(기존 규칙)
+}
+// </panel-route>
+
+// <panel-shell>
+/* ── 플래그: 없으면 이 블록 전체가 잠잠하다 ───────────────────────────────── */
+const PANEL_QS = String((typeof location !== 'undefined' && location.search) || '').replace(/^\?/, '').split('&');
+const PANEL_UI = PANEL_QS.indexOf('ui=panel') >= 0;
+const P = {
+  on: PANEL_UI, wrapped: false, mounted: false, asked: false,
+  panels: PANELS_FALLBACK, legacy: PANEL_LEGACY_FALLBACK, data: null,
+  panel: 0, screen: 'todo', id: '', all: false, pending: null, rail: false,
+  href: '', sig: '', last: {}
+};
+
+function panelHash_() {
+  try { return String(location.hash || ''); } catch (e) { return ''; }
+}
+function panelBase_() {
+  try { return String(location.pathname || '') + String(location.search || ''); } catch (e) { return ''; }
+}
+function panelStateSig_() {
+  return [String(S.tab || ''), String(S.s5 || ''), String((S.of && S.of.flag) || ''),
+    String(S.itemId || ''), String(S.orderRow || '')].join('|');
+}
+
+/** 주소를 바꾼다 — push 면 뒤로가기가 이전 화면으로 돌아온다. */
+function panelSetUrl_(url, push) {
+  if (!url || url === P.href) return;
+  try {
+    const h = push ? history.pushState : history.replaceState;
+    h.call(history, null, '', panelBase_() + url);
+  } catch (e) { /* 옛 브라우저 — 주소가 안 바뀌어도 화면은 돈다 */ }
+  P.href = url;
+}
+
+/* ── 껍데기 DOM — 상단 상태 1줄 · 세그먼트 · PC 좌측 2단 · 폰 하단 6칸 ───────
+   모양(display·색·44px 터치)은 <style> 의 `body.ui-panel …` 규칙이 맡는다(이 블록은 만들기만 한다). */
+function panelMount_() {
+  if (P.mounted) return;
+  P.mounted = true;
+  const bar = document.getElementById('stagebar');
+  ['pstat', 'pseg', 'pnote'].forEach(id => {
+    const el = document.createElement('div');
+    el.id = id;
+    if (id === 'pnote') el.className = '';
+    if (id === 'pstat') { el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); }
+    if (bar && bar.parentNode) bar.parentNode.insertBefore(el, bar);
+  });
+  const seg = document.getElementById('pseg');
+  if (seg) { seg.setAttribute('role', 'tablist'); seg.setAttribute('aria-label', '이 패널의 화면'); }
+  const bot = document.createElement('nav');
+  bot.id = 'pbot';
+  bot.setAttribute('aria-label', '패널');
+  if (document.body) document.body.appendChild(bot);
+  const shell = document.getElementById('shell');
+  const nav = document.createElement('nav');
+  nav.id = 'pnav';
+  nav.setAttribute('aria-label', '패널과 화면');
+  if (shell) shell.insertBefore(nav, shell.firstChild || null);
+}
+
+function panelHit_(target, sel) {
+  let el = target;
+  for (let i = 0; el && i < 8; i++) {
+    if (el.getAttribute && el.getAttribute(sel) !== null) return el;
+    el = el.parentNode;
+  }
+  return null;
+}
+
+function panelWire_() {
+  const bot = document.getElementById('pbot');
+  const seg = document.getElementById('pseg');
+  const nav = document.getElementById('pnav');
+  if (bot) bot.addEventListener('click', e => {
+    const b = panelHit_(e.target, 'data-p');
+    if (b) panelGoPanel_(Number(b.getAttribute('data-p')));
+  });
+  if (seg) seg.addEventListener('click', e => {
+    const b = panelHit_(e.target, 'data-s');
+    if (b) panelGo_(Number(b.getAttribute('data-p')), String(b.getAttribute('data-s')), '');
+  });
+  if (nav) nav.addEventListener('click', e => {
+    if (panelHit_(e.target, 'data-fold')) { P.rail = !P.rail; document.body.classList.toggle('ui-rail', P.rail); panelPaint_(); return; }
+    const s = panelHit_(e.target, 'data-s');
+    if (s) { panelGo_(Number(s.getAttribute('data-p')), String(s.getAttribute('data-s')), ''); return; }
+    const p = panelHit_(e.target, 'data-p');
+    if (p) panelGoPanel_(Number(p.getAttribute('data-p')));
+  });
+  try { window.addEventListener('popstate', panelOnBack_); } catch (e) { /* 뒤로가기 감지만 못 함 */ }
+}
+
+/* ── 배지 — 서버가 센 숫자만 ─────────────────────────────────────────────── */
+function panelBadgeOf_(name) {
+  if (!name) return 0;
+  if (name === 'settle') return Number((S.stageCounts && S.stageCounts[5]) || 0);
+  try { return Number(badgeNum_(name) || 0); } catch (e) { return 0; }
+}
+function panelBadgeSum_(p) {
+  const seen = {};
+  let n = 0;
+  ((p && p.screens) || []).forEach(s => {
+    const k = s.badge;
+    if (!k || seen[k]) return;              // 같은 배지를 두 번 세지 않는다
+    seen[k] = 1;
+    n += panelBadgeOf_(k);
+  });
+  return n;
+}
+function panelBadgeHtml_(n) { return n ? `<span class="pb">${n}</span>` : ''; }
+
+/* ── 껍데기 그리기 ───────────────────────────────────────────────────────── */
+function panelPaint_() {
+  if (!P.on) return;
+  const list = P.panels || PANELS_FALLBACK;
+  const cur = panelOf_(list, P.panel) || list[0] || { n: 0, screens: [] };
+  const screens = cur.screens || [];
+  let scr = panelScreenOf_(list, P.panel, P.screen) || screens[0] || null;
+  const seg = document.getElementById('pseg');
+  if (seg) {
+    seg.innerHTML = screens.map(s => {
+      const on = !!scr && s.key === scr.key;
+      return `<button type="button" role="tab" data-p="${cur.n}" data-s="${esc(s.key)}"
+        aria-selected="${on ? 'true' : 'false'}" class="${on ? 'on' : ''}">${esc(s.label)}${panelBadgeHtml_(panelBadgeOf_(s.badge))}</button>`;
+    }).join('');
+  }
+  const nav = document.getElementById('pnav');
+  if (nav) {
+    nav.innerHTML = `<button type="button" id="pnavfold" data-fold="1" title="${P.rail ? '메뉴 펼치기' : '메뉴 접기'}">${P.rail ? '»' : '«'}</button>`
+      + list.map(p => {
+        const on = Number(p.n) === Number(P.panel);
+        let h = `<div class="pp${on ? ' on' : ''}" data-p="${p.n}" role="button" tabindex="0">
+          <span>${esc(p.icon || '•')}</span><span class="lb">${esc(p.label)}</span>${panelBadgeHtml_(panelBadgeSum_(p))}</div>`;
+        if (on) {
+          h += (p.screens || []).map(s => `<div class="ps${scr && s.key === scr.key ? ' on' : ''}"
+            data-p="${p.n}" data-s="${esc(s.key)}" role="button" tabindex="0"><span>${esc(s.label)}</span>${panelBadgeHtml_(panelBadgeOf_(s.badge))}</div>`).join('');
+        }
+        return h;
+      }).join('');
+  }
+  const bot = document.getElementById('pbot');
+  if (bot) {
+    bot.innerHTML = list.map(p => {
+      const on = Number(p.n) === Number(P.panel);
+      return `<button type="button" data-p="${p.n}" class="${on ? 'on' : ''}"
+        aria-current="${on ? 'page' : 'false'}"><span class="i">${esc(p.icon || '•')}</span>
+        <span class="l">${esc(p.short || p.label)}</span>${panelBadgeHtml_(panelBadgeSum_(p))}</button>`;
+    }).join('');
+  }
+  const st = document.getElementById('pstat');
+  if (st) {
+    const stamp = String((S.home && S.home.stamp) || '');
+    const v = S.vstatus;
+    let tone = '', line = '자동 검증 확인 중';
+    if (v && v.ok === false) {
+      tone = 'bad'; line = '자동 검증 못 읽음 — ' + (v.error || '사유 없음');
+    } else if (v) {
+      const k = v.state || 'unknown';
+      line = '자동 검증 ' + (VERIFY_STATE_LABEL[k] || k) + (k === 'ok' ? '' : (v.headline ? ' · ' + v.headline : ''));
+      tone = k === 'ok' ? 'ok' : (k === 'error' ? 'bad' : 'warn');
+    }
+    st.className = tone;
+    st.onclick = () => go('orders');
+    st.innerHTML = `<span class="dot"></span>${stamp ? '주문 장부 ' + esc(stamp) + ' · ' : ''}${esc(line)}`;
+  }
+  const note = document.getElementById('pnote');
+  if (note) {
+    const text = scr && scr.note ? String(scr.note) : '';
+    note.innerHTML = text ? esc(text) : '';
+    note.className = text ? 'on' : '';
+  }
+}
+
+/* ── 이동 ───────────────────────────────────────────────────────────────── */
+function panelGoPanel_(n) {
+  if (!P.on) return;
+  const p = panelOf_(P.panels, n);
+  if (!p || !(p.screens || []).length) return;
+  const last = P.last[Number(n)];
+  const key = (last && panelScreenOf_(P.panels, n, last)) ? last : p.screens[0].key;
+  panelGo_(n, key, '');
+}
+
+function panelGo_(n, key, id) {
+  if (!P.on) return;
+  const scr = panelScreenOf_(P.panels, n, key);
+  if (!scr) return;
+  P.pending = { panel: Number(n), screen: String(key), id: id || '' };
+  P.panel = Number(n); P.screen = String(key); P.id = id || ''; P.all = false;
+  P.last[P.panel] = String(key);
+  render();                                  // 감싼 render 가 pending 을 앉히고 껍데기를 다시 그린다
+  panelSetUrl_(panelUrlOf_(P.panel, P.screen, P.id, P.all), true);
+}
+
+function panelOnBack_() {
+  if (!P.on) return;
+  const h = panelHash_();
+  const r = panelParseHash_(h) || panelLegacyRoute_(h, P.legacy);
+  if (!r) return;
+  P.pending = r;
+  P.panel = r.panel; P.screen = r.screen; P.id = r.id || ''; P.all = !!r.all;
+  P.href = panelUrlOf_(r.panel, r.screen, r.id, r.all);
+  render();
+}
+
+/** 계약 한 번 받기 — 구 서버(재배포 전)면 폴백 그대로 둔다(빈 내비를 만들지 않는다). */
+function panelLoadContract_() {
+  if (!P.on || P.asked || !S.key) return;
+  P.asked = true;
+  call('apiPanels', {}).then(d => {
+    if (!d || d.ok !== true || !(d.panels && d.panels.length)) return;
+    P.panels = d.panels;
+    if (d.legacy) P.legacy = d.legacy;
+    P.data = d;
+    panelPaint_();
+  }).catch(() => { /* 구 서버 — 폴백으로 계속 */ });
+}
+
+/** render() 뒤 — 지금 화면에 맞춰 껍데기·주소를 맞춘다(내비 밖 이동도 URL 에 남긴다). */
+function panelAfterRender_() {
+  if (!P.on) return;
+  panelLoadContract_();
+  if (panelStateSig_() !== P.sig) {
+    const r = panelStateRoute_(P.panels, P.panel, String(S.tab || ''), String(S.s5 || 'settle'),
+      S.itemId, S.orderRow, String((S.of && S.of.flag) || ''),
+      (S.sel && S.sel['상품번호']) || '');
+    P.sig = panelStateSig_();
+    if (r) {
+      P.panel = r.panel; P.screen = r.screen; P.id = r.id || ''; P.all = !!r.all;
+      P.last[r.panel] = r.screen;
+    }
+  }
+  panelPaint_();
+  panelSetUrl_(panelUrlOf_(P.panel, P.screen, P.id, P.all), false);
+}
+
+// </panel-shell>
+
+/* ── render() 감싸기 — 기존 함수 본문은 손대지 않는다 ─────────────────────── */
+try {
+  const panelBaseRender = render;
+  render = async function panelRender_() {
+    if (!P.on) return panelBaseRender();
+    if (P.pending) {
+      const r = P.pending;
+      P.pending = null;
+      const scr = panelScreenOf_(P.panels, r.panel, r.screen)
+        || panelScreenOf_(PANELS_FALLBACK, r.panel, r.screen);
+      if (scr) panelApply_(scr, r.id);
+      P.panel = r.panel; P.screen = r.screen; P.id = r.id || ''; P.all = !!r.all;
+      P.last[r.panel] = r.screen;
+    }
+    P.sig = panelStateSig_();
+    await panelBaseRender();
+    panelAfterRender_();
+  };
+  P.wrapped = true;
+} catch (e) { P.wrapped = false; }
+
+// <panel-start>
+/* ── 시작 — 플래그가 있을 때만 ───────────────────────────────────────────── */
+function panelStart_() {
+  document.body.classList.add('ui-panel');
+  panelMount_();
+  panelWire_();
+  const h = panelHash_();
+  let r = panelParseHash_(h);
+  if (!r) r = panelLegacyRoute_(h, P.legacy);
+  if (!r) r = { panel: 0, screen: 'todo' };           // 해시 없음 → 오늘 할 일(설계 §4-5)
+  P.pending = r;
+  P.panel = r.panel; P.screen = r.screen; P.id = r.id || ''; P.all = !!r.all;
+  P.last[r.panel] = r.screen;
+  P.href = panelUrlOf_(r.panel, r.screen, r.id, r.all);
+  if (P.href !== h) {                                  // 옛 주소는 새 주소로 바꾼다(깨진 링크 0)
+    try {
+      history.replaceState.call(history, null, '', panelBase_() + P.href);
+    } catch (e) { /* 주소만 못 바꾼다 */ }
+  }
+  panelPaint_();
+  panelLoadContract_();
+  if (!document.body.classList.contains('locked')) render();   // 로그인 전이면 로그인 뒤 첫 render 가 앉힌다
+}
+
+// </panel-start>
+if (P.on && P.wrapped) panelStart_();
 </script>
 </body>
 </html>
