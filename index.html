@@ -681,6 +681,15 @@
     body.ui-panel .card.pwarn{border-color:#fde68a;background:#fffbeb}
     body.ui-panel .card.pbad{border-color:#fecaca;background:#fef2f2}
     body.ui-panel .pgrid + .muted{margin-top:0}
+    /* 폰 상단바 — 6패널에서 기본 화면이 폰이다. 390px 에서 '↻ 새로고침·시트 열기·로그아웃' 이
+       두 줄로 쌓여 상단 크롬이 69px 까지 커졌다(2026-12-10 실측). 좁은 화면에서만 줄인다. */
+    @media (max-width:520px){
+      body.ui-panel #top{gap:5px;padding:6px 8px;flex-wrap:nowrap}
+      body.ui-panel #top .who{display:none}
+      body.ui-panel #top .stamp{display:none}
+      body.ui-panel #top button{font-size:11px;padding:6px 7px;white-space:nowrap;flex:0 0 auto}
+      body.ui-panel #top .brand{flex:0 1 auto;overflow:hidden}
+    }
     /* ── 아마존 카테고리 체크리스트 (SOP 115 · 2026-12-10) ─────────────────────
        Pickle 미니앱(category-picker)의 화면을 앱스 색·치수로 옮겼다. 목록만 다시 그려
        검색·체크가 끊기지 않게 한다(#amzList). 폰 44px 터치 규칙은 .btn·.amz-box 가 따른다. */
