@@ -1,10 +1,9 @@
 {
- "versionCode": 10002,
- "versionName": "1.0.2",
- "apkUrl": "apk/snm-view-1.0.2.apk",
- "sha256": "85472e4dbe9789c077def3c24f92b1151d8d92661e2c8712f232fe7013d247f7",
- "notes": "넥스트셀러 앱 1.0.2 — 실행할 때마다 새 버전을 스스로 확인합니다. 화면은 새 판이 나오면 작업 중인 내용을 지키는 업데이트 알림을 띄웁니다.",
+ "versionCode": 10003,
+ "versionName": "1.0.3",
+ "apkUrl": "apk/snm-view-1.0.3.apk",
+ "sha256": "711bcb6cc35b1c74b23777e401616fe572d0bea4ee50c2032d72a9b54be4ffeb",
+ "notes": "넥스트셀러 앱 1.0.3 — 화면으로 돌아올 때 새 판·새 값을 다시 확인합니다(작업 중인 입력은 그대로). ⋮ → 앱·화면 정보에서 앱 버전·화면 빌드를 볼 수 있습니다.",
  "mandatory": false,
- "minSupportedVersionCode": 0,
- "builtAt": "2026-12-10T14:39:00+0900"
+ "minSupportedVersionCode": 0
 }
