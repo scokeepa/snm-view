@@ -6131,7 +6131,20 @@ function alertItemHtml_(it) {
    지키는 선: 못 읽었으면 '정상'으로 그리지 않는다. 마켓 대조가 없으면 '미검증'과 사유를 그대로 보여 준다.
    ═══════════════════════════════════════════════════════════════════════ */
 const VERIFY_POLL_MS = 5 * 60 * 1000;
+/* 이만큼 지난 값이면 띠에 **낡음**을 붙인다 — 화면이 서버와 끊긴 채 옛 값을 '지금'처럼 보이던 것을
+   막는다(2026-12-10: 앱 화면이 12-08 값인데 표시가 없어 살아 있는 값으로 읽혔다). */
+const VERIFY_STRIP_STALE_MIN = 10;
 const VERIFY_STATE_LABEL = { ok: '정상', warn: '확인 필요', error: '문제 있음', unknown: '미검증' };
+
+/** 서버가 준 `YYYY-MM-DD HH:mm`(KST)이 몇 분 전인가 — 못 읽으면 null. */
+function verifyAgeMinutesOf_(at) {
+  const s = String(at || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(s)) return null;
+  const t = Date.parse(s.replace(' ', 'T') + ':00+09:00');
+  if (!isFinite(t)) return null;
+  const minutes = Math.round((Date.now() - t) / 60000);
+  return minutes < 0 ? 0 : minutes;
+}
 const VERIFY_MK_ICON = { ok: '✓', late: '⏱', stale: '⛔', none: '?', idle: '–' };
 
 /** 마켓 한 칸의 색·글자 — 수집 신선도와 대조 결과를 합쳐 가장 나쁜 것을 보여 준다. */
@@ -6175,7 +6188,10 @@ function sysStripHtml_(v) {
     return `<div class="sys bad" onclick="go('orders')"><b>🛡️ 자동 검증</b> 정보를 읽지 못했습니다 — ${esc(x.error || '사유 없음')}</div>`;
   }
   const state = x.state || 'unknown';
-  const tone = state === 'ok' ? 'ok' : (state === 'error' ? 'bad' : (state === 'unknown' ? 'warn' : 'warn'));
+  const atMin = verifyAgeMinutesOf_(x.at);
+  const staleAt = atMin !== null && atMin >= VERIFY_STRIP_STALE_MIN;
+  const baseTone = state === 'ok' ? 'ok' : (state === 'error' ? 'bad' : (state === 'unknown' ? 'warn' : 'warn'));
+  const tone = (staleAt && baseTone === 'ok') ? 'warn' : baseTone;
   const markets = (x.markets || []).filter(m => m.freshState !== 'idle');
   const chips = markets.slice(0, 4).map(verifyMarketChip_).join('');
   const led = (x.ledger && x.ledger.checks) || {};
@@ -6184,7 +6200,8 @@ function sysStripHtml_(v) {
   if (led.noTracking) bits.push('송장 미입력 ' + led.noTracking);
   if (led.noCost) bits.push('원가 미입력 ' + led.noCost);
   const watch = x.watch || {};
-  const meta = [x.at ? x.at + ' 기준' : '', watch.installed ? (Number(x.everyMinutes) || 5) + '분 자동' : '자동 검증 미설치'].filter(Boolean).join(' · ');
+  const staleNote = staleAt ? ' · ⚠️ ' + (atMin >= 60 ? Math.floor(atMin / 60) + '시간' : atMin + '분') + ' 지난 값(새로고침 필요)' : '';
+  const meta = [x.at ? x.at + ' 기준' + staleNote : '', watch.installed ? (Number(x.everyMinutes) || 5) + '분 자동' : '자동 검증 미설치'].filter(Boolean).join(' · ');
   return `<div class="sys ${tone}" onclick="go('orders')">
     <b>🛡️ 자동 검증</b> <span>${esc(VERIFY_STATE_LABEL[state] || state)}</span>
     ${state === 'ok' ? '' : `<span>${esc(x.headline || '')}</span>`}
@@ -7387,9 +7404,9 @@ startApp_();
         [지금 업데이트] → 앱이면 `SNMApp.reloadFresh()`(캐시 비우고 다시 로드),
                         브라우저면 캐시를 비트는 주소(`?_v=<지문>`)로 `location.replace`.
    GAS `/exec`(시트 메뉴 모달)로 열린 화면에는 `version.json` 이 없다 — 지문이 빌드 때 바뀌지 않은
-   `06a4031efa30` 그대로이므로 이 감시를 아예 걸지 않는다.
+   `b543e39d2349` 그대로이므로 이 감시를 아예 걸지 않는다.
    ═══════════════════════════════════════════════════════════════════════════ */
-const SNM_BUILD_ID = '06a4031efa30';   // ← build_static.py 가 12자리 빌드 지문으로 바꾼다
+const SNM_BUILD_ID = 'b543e39d2349';   // ← build_static.py 가 12자리 빌드 지문으로 바꾼다
 const SNM_UPD = {
   live: /^[0-9a-f]{8,40}$/.test(String(SNM_BUILD_ID)),   // 빌드된 정적 화면일 때만 감시한다
   busy: false, lastTry: 0, found: '', builtAt: '', later: '',
@@ -7535,6 +7552,21 @@ function snmUpdWatch_() {
 }
 window.SNMUpdate = { check: snmUpdProbe_, apply: snmUpdApply_, open: snmUpdOpen_, id: SNM_BUILD_ID };
 try { snmUpdWatch_(); } catch (e) { }
+
+/* 화면으로 돌아왔을 때의 창구 — **입력은 건드리지 않고** 새 판·새 값만 다시 본다 (2026-12-10).
+   앱(안드로이드)은 화면 복귀 시 `SNMAppResume()` 를 부르고, 이 함수가 없으면(2026-12-10 이전 판)
+   화면 자체를 다시 불러온다. 그래서 며칠 전 값을 '지금'처럼 보이는 일이 없다. */
+window.SNMAppResume = function () {
+  try { snmUpdProbe_(); } catch (e) { }
+  try { verifyTick_(); } catch (e) { }
+  try { if (typeof alertTick_ === 'function') alertTick_(false); } catch (e) { }
+  return true;
+};
+try {
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) window.SNMAppResume();
+  });
+} catch (e) { }
 // </update-watch>
 
 /* ═══════════════════════════════════════════════════════════════════════════
