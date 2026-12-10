@@ -7560,9 +7560,9 @@ startApp_();
         [지금 업데이트] → 앱이면 `SNMApp.reloadFresh()`(캐시 비우고 다시 로드),
                         브라우저면 캐시를 비트는 주소(`?_v=<지문>`)로 `location.replace`.
    GAS `/exec`(시트 메뉴 모달)로 열린 화면에는 `version.json` 이 없다 — 지문이 빌드 때 바뀌지 않은
-   `f2ea1c2c9c71` 그대로이므로 이 감시를 아예 걸지 않는다.
+   `fe9dbb197935` 그대로이므로 이 감시를 아예 걸지 않는다.
    ═══════════════════════════════════════════════════════════════════════════ */
-const SNM_BUILD_ID = 'f2ea1c2c9c71';   // ← build_static.py 가 12자리 빌드 지문으로 바꾼다
+const SNM_BUILD_ID = 'fe9dbb197935';   // ← build_static.py 가 12자리 빌드 지문으로 바꾼다
 const SNM_UPD = {
   live: /^[0-9a-f]{8,40}$/.test(String(SNM_BUILD_ID)),   // 빌드된 정적 화면일 때만 감시한다
   busy: false, lastTry: 0, found: '', builtAt: '', later: '',
@@ -7759,7 +7759,7 @@ const PANELS_FALLBACK = [
       note: '마켓분석 대시보드 — 기간·사업자별 KPI·마켓별 매출·구매처 비중·상위 상품. 매입가 미입력은 4-2 화면으로 나갔습니다.' },
     { key: 'notice', label: '알림', tab: 'notice', badge: 'alerts', note: '' },
     { key: 'aihub', label: 'AI 허브', tab: 'home', badge: '', ded: 'aihub',
-      note: 'AI(대박이·클로드·GPT·피미나이·피클·키링)에게 일을 맡기고 결과를 승인합니다 — AI 는 제안만, 반영은 승인 뒤.' }] },
+      note: 'AI — 대박이·클로드·GPT·피미나이·피클·키링에게 일을 맡기고 결과를 승인합니다. AI 는 제안만, 반영은 승인 뒤.' }] },
   { n: 1, key: 'sourcing', label: '소싱·등록', short: '소싱', icon: '🛒', tagline: '무엇을 팔까 — 골라서 올린다', screens: [
     { key: 'market', label: '시장 신호', tab: 'home', badge: '',
       note: '지금은 마켓분석(현황) 화면을 그대로 보여 줍니다.' },
@@ -8662,7 +8662,7 @@ function pAiHubHtml_() {
       <textarea id="aih-ask" class="btn" rows="3" style="width:100%" placeholder="예: 11번가 역마진 옵션의 인상안을 계산해 표로. 정상가 기준 총원가+목표마진 30%."></textarea>
     </label>
     <div class="row" style="margin-top:8px">
-      <button class="btn primary" onclick="pAiEnqueue()">작업 등록</button>
+      <button class="btn primary" onclick="pAiEnqueue_()">작업 등록</button>
       <span class="muted" style="font-size:11.5px">제안 전용(no_write)으로 등록됩니다 — AI 가 마켓을 바꾸지 않습니다.</span>
     </div>
   </div>`;
