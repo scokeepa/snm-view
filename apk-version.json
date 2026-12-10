@@ -1,9 +1,9 @@
 {
- "versionCode": 10003,
- "versionName": "1.0.3",
- "apkUrl": "apk/snm-view-1.0.3.apk",
- "sha256": "711bcb6cc35b1c74b23777e401616fe572d0bea4ee50c2032d72a9b54be4ffeb",
- "notes": "넥스트셀러 앱 1.0.3 — 화면으로 돌아올 때 새 판·새 값을 다시 확인합니다(작업 중인 입력은 그대로). ⋮ → 앱·화면 정보에서 앱 버전·화면 빌드를 볼 수 있습니다.",
+ "versionCode": 10004,
+ "versionName": "1.0.4",
+ "apkUrl": "apk/snm-view-1.0.4.apk",
+ "sha256": "cee54735e8b6079bde1503082f55e53da5e64f7ef832f1d90b5cb0f063e88aad",
+ "notes": "넥스트셀러 앱 1.0.4 — 다른 앱(클로드·제미나이·GPT·뮤즈·키링)에서 [공유]한 글을 받아 AI 허브 「공유로 받은 글」로 넘깁니다. 화면은 AI 허브 Phase 2(연결·스위치 카드)를 포함합니다.",
  "mandatory": false,
  "minSupportedVersionCode": 0
 }
