@@ -7369,6 +7369,174 @@ function startApp_() {
 }
 startApp_();
 
+// <update-watch>
+/* ═══════════════════════════════════════════════════════════════════════════
+   🔄 실시간 업데이트 감시 — 새 빌드를 만나면 **자동 새로고침 없이** 모달로 알린다 (2026-12-10)
+   ───────────────────────────────────────────────────────────────────────────
+   왜: 화면은 GitHub Pages(`scokeepa/snm-view`)에 파일을 갈아 끼워 배포한다. 그래서 **이미 열려 있는
+       화면**은 사람이 새로고침을 누르기 전까지 옛 판으로 계속 돈다(안드로이드 WebView 는 캐시까지
+       겹쳐 더 오래). 새 판이 나온 것을 사용자가 알 길이 없었다.
+   어떻게:
+     ① `tools/build_static.py` 가 `static/index.html` 에 **빌드 지문**(`SNM_BUILD_ID`)을 박고,
+        같은 폴더에 `version.json`(`{"buildId","builtAt"}`)을 함께 만든다.
+     ② 이 화면은 60초마다 + 화면으로 돌아올 때(focus·visibilitychange) `version.json` 을
+        `cache:'no-store'` + `?_t=<시각>` 으로 다시 받아 지문을 견준다.
+     ③ 지문이 다르면 **절대 자동 새로고침하지 않는다** — 작업 중인 입력이 날아가면 안 되니까.
+        모달로 알리고 [나중에] / [지금 업데이트] 를 **사람이** 고른다.
+        [나중에] → 모달만 닫고 화면·입력 그대로, 오른쪽 아래 작은 배지로 다시 열 수 있게 남긴다.
+        [지금 업데이트] → 앱이면 `SNMApp.reloadFresh()`(캐시 비우고 다시 로드),
+                        브라우저면 캐시를 비트는 주소(`?_v=<지문>`)로 `location.replace`.
+   GAS `/exec`(시트 메뉴 모달)로 열린 화면에는 `version.json` 이 없다 — 지문이 빌드 때 바뀌지 않은
+   `06a4031efa30` 그대로이므로 이 감시를 아예 걸지 않는다.
+   ═══════════════════════════════════════════════════════════════════════════ */
+const SNM_BUILD_ID = '06a4031efa30';   // ← build_static.py 가 12자리 빌드 지문으로 바꾼다
+const SNM_UPD = {
+  live: /^[0-9a-f]{8,40}$/.test(String(SNM_BUILD_ID)),   // 빌드된 정적 화면일 때만 감시한다
+  busy: false, lastTry: 0, found: '', builtAt: '', later: '',
+  modal: null, badge: null, timer: 0, every: 60000
+};
+
+/** 모달·배지를 한 번만 만든다(다시 그려도 DOM 은 그대로 — 작업 화면을 건드리지 않는다). */
+function snmUpdMount_() {
+  if (SNM_UPD.modal || typeof document === 'undefined' || !document.body) return;
+  const wrap = document.createElement('div');
+  wrap.id = 'snmUpdModal';
+  wrap.setAttribute('role', 'dialog');
+  wrap.setAttribute('aria-modal', 'true');
+  wrap.setAttribute('aria-labelledby', 'snmUpdTitle');
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:none;align-items:center;'
+    + 'justify-content:center;background:rgba(15,23,42,.45);padding:18px;-webkit-backdrop-filter:blur(2px)';
+  wrap.innerHTML = '<div style="max-width:430px;width:100%;background:#fff;border-radius:16px;'
+    + 'padding:18px 18px 14px;box-shadow:0 18px 50px rgba(2,6,23,.35);color:#111827;text-align:left">'
+    + '<div id="snmUpdTitle" style="font-size:15.5px;font-weight:800;margin:0 0 8px">🔄 새 버전이 업데이트되었습니다</div>'
+    + '<div style="font-size:13px;line-height:1.6;color:#374151">'
+    + '지금 반영해도 안전하도록 <b>[지금 업데이트]</b>를 누르실 때까지 <b>현재 작업 화면과 입력은 그대로 유지</b>됩니다.</div>'
+    + '<div style="font-size:12px;line-height:1.55;color:#6b7280;margin-top:8px">'
+    + '입력 중인 값이 있으면 <b>[나중에]</b>를 눌러 먼저 저장해 주세요 — 화면 오른쪽 아래 배지로 언제든 다시 열 수 있습니다.</div>'
+    + '<div id="snmUpdMeta" style="font-size:11px;color:#9ca3af;margin-top:8px"></div>'
+    + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">'
+    + '<button type="button" id="snmUpdLater" style="border:1px solid #d1d5db;background:#fff;color:#374151;'
+    + 'border-radius:10px;padding:10px 14px;font-size:13px;font-weight:700;cursor:pointer">나중에</button>'
+    + '<button type="button" id="snmUpdNow" style="border:0;background:#1d4ed8;color:#fff;border-radius:10px;'
+    + 'padding:10px 16px;font-size:13px;font-weight:800;cursor:pointer">지금 업데이트</button>'
+    + '</div></div>';
+  document.body.appendChild(wrap);
+  SNM_UPD.modal = wrap;
+  wrap.querySelector('#snmUpdLater').addEventListener('click', snmUpdLater_);
+  wrap.querySelector('#snmUpdNow').addEventListener('click', snmUpdApply_);
+  wrap.addEventListener('click', function (ev) { if (ev.target === wrap) snmUpdLater_(); });
+
+  const badge = document.createElement('button');
+  badge.type = 'button';
+  badge.id = 'snmUpdBadge';
+  badge.textContent = '⬆ 새 버전 · 지금 반영';
+  badge.title = '새 버전이 준비되었습니다 — 눌러서 지금 반영';
+  badge.style.cssText = 'display:none;position:fixed;right:12px;bottom:86px;z-index:2147482000;border:0;'
+    + 'border-radius:999px;background:#0f172a;color:#fff;padding:9px 14px;font-size:12px;font-weight:800;'
+    + 'box-shadow:0 6px 18px rgba(2,6,23,.35);cursor:pointer;font-family:inherit';
+  badge.addEventListener('click', snmUpdOpen_);
+  document.body.appendChild(badge);
+  SNM_UPD.badge = badge;
+}
+
+/** 새 빌드 발견 — 모달을 띄우고, 이미 '나중에'로 닫은 같은 빌드면 배지만 남긴다. */
+function snmUpdFound_(buildId, builtAt) {
+  if (!buildId || buildId === SNM_BUILD_ID) return;
+  SNM_UPD.found = buildId;
+  SNM_UPD.builtAt = builtAt || '';
+  snmUpdMount_();
+  const meta = document.getElementById('snmUpdMeta');
+  if (meta) {
+    const when = builtAt ? String(builtAt).replace('T', ' ').slice(0, 16) : '';
+    meta.textContent = '지금 화면 빌드 ' + SNM_BUILD_ID + ' → 새 빌드 ' + buildId + (when ? ' · ' + when + ' 배포' : '');
+  }
+  if (SNM_UPD.badge) SNM_UPD.badge.style.display = 'block';
+  if (SNM_UPD.later !== buildId) snmUpdOpen_();   // 같은 빌드를 두 번 조르지 않는다
+}
+
+/** 모달 열기(배지로도 부른다). */
+function snmUpdOpen_() {
+  snmUpdMount_();
+  if (!SNM_UPD.modal) return;
+  SNM_UPD.modal.style.display = 'flex';
+  try { SNM_UPD.modal.querySelector('#snmUpdLater').focus(); } catch (e) { /* 포커스는 덤 */ }
+}
+
+/** [나중에] — 화면·입력을 그대로 두고 모달만 닫는다(이 빌드는 다시 조르지 않는다). */
+function snmUpdLater_() {
+  SNM_UPD.later = SNM_UPD.found || '__none__';
+  if (SNM_UPD.modal) SNM_UPD.modal.style.display = 'none';
+  if (SNM_UPD.badge) SNM_UPD.badge.style.display = 'block';
+  try { toast('새 버전은 준비되어 있어요 — 오른쪽 아래 배지로 언제든 반영할 수 있습니다'); } catch (e) { }
+}
+
+/** [지금 업데이트] — 앱은 캐시를 비우고 다시 로드하고, 브라우저는 캐시를 비트는 주소로 간다. */
+function snmUpdApply_() {
+  if (SNM_UPD.badge) SNM_UPD.badge.style.display = 'none';
+  if (SNM_UPD.modal) SNM_UPD.modal.style.display = 'none';
+  try {
+    const app = window.SNMApp;
+    if (app && typeof app.reloadFresh === 'function') { app.reloadFresh(); return; }   // 안드로이드 앱
+  } catch (e) { /* 아래 브라우저 경로로 */ }
+  try {
+    const u = new URL(location.href);
+    u.searchParams.set('_v', String(SNM_UPD.found || Date.now()));
+    location.replace(u.toString());
+  } catch (e) {
+    location.reload();
+  }
+}
+
+/** 지문 확인 — 오프라인·404·JSON 아님은 조용히 넘긴다(화면을 방해하지 않는다). */
+function snmUpdProbe_() {
+  if (!SNM_UPD.live || SNM_UPD.busy) return;
+  const now = Date.now();
+  if (now - SNM_UPD.lastTry < 10000) return;        // 버튼 연타·중복 이벤트 방지
+  SNM_UPD.lastTry = now;
+  SNM_UPD.busy = true;
+  const done = function () { SNM_UPD.busy = false; };
+  let p;
+  try {
+    p = fetch('version.json?_t=' + now, { cache: 'no-store', credentials: 'same-origin' });
+  } catch (e) { done(); return; }
+  p.then(function (r) { return r && r.ok ? r.json() : null; })
+    .then(function (j) {
+      done();
+      const bid = String((j && j.buildId) || '').trim();
+      if (!bid) return;
+      if (bid === SNM_BUILD_ID) { snmUpdClear_(); return; }
+      snmUpdFound_(bid, String((j && j.builtAt) || ''));
+    }, function () { done(); });
+}
+
+/** 이미 최신 — 배지가 떠 있었으면 내린다(되돌림·핫픽스로 지문이 같아진 경우). */
+function snmUpdClear_() {
+  if (!SNM_UPD.found) return;
+  SNM_UPD.found = ''; SNM_UPD.later = '';
+  if (SNM_UPD.badge) SNM_UPD.badge.style.display = 'none';
+  if (SNM_UPD.modal) SNM_UPD.modal.style.display = 'none';
+}
+
+/** 감시 시작 — 첫 화면을 늦추지 않도록 4초 뒤 첫 확인, 그 다음 60초마다. */
+function snmUpdWatch_() {
+  if (!SNM_UPD.live) return;                        // GAS /exec 화면 — version.json 이 없다
+  try {
+    snmUpdMount_();
+    setTimeout(snmUpdProbe_, 4000);
+    SNM_UPD.timer = setInterval(snmUpdProbe_, SNM_UPD.every);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) snmUpdProbe_();
+    });
+    window.addEventListener('focus', snmUpdProbe_);
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && SNM_UPD.modal && SNM_UPD.modal.style.display !== 'none') snmUpdLater_();
+    });
+  } catch (e) { /* 감시를 못 걸어도 화면은 그대로 돈다 */ }
+}
+window.SNMUpdate = { check: snmUpdProbe_, apply: snmUpdApply_, open: snmUpdOpen_, id: SNM_BUILD_ID };
+try { snmUpdWatch_(); } catch (e) { }
+// </update-watch>
+
 /* ═══════════════════════════════════════════════════════════════════════════
    UI v2 (panels) — 6패널 껍데기 · 주소(#/p/…) 라우터 · Phase 1
    ───────────────────────────────────────────────────────────────────────────
