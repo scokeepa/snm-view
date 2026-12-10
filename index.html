@@ -6746,18 +6746,32 @@ async function amzLoad_(mall) {
     a.idx = null;
   } catch (e) {
     a.err = String((e && e.message) || e);
-    if (want === 'amazon_us') {
-      try {
-        const r = await fetch(new URL('amz_us_categories.json', String(location.href)).toString(), { cache: 'no-store' });
-        const j = await r.json();
-        if (!j || !Array.isArray(j.tree)) throw new Error('사본을 읽지 못했습니다');
-        a.meta = j.meta;
-        a.trees['amazon_us'] = j.tree;
-        a.data = { mall: 'amazon_us', meta: j.meta, tree: j.tree };
-        a.err = '';
-        a.src = 'static';
-        a.idx = null;
-      } catch (e2) { /* 아래에서 사유를 보여 준다 */ }
+    // 구 서버(재배포 전)에도 화면이 살아 있게 정적 사본으로 한 번 더 시도한다.
+    //  ① 전 몰 사본(all_categories.json) ② 아마존 US 사본(옛 정적 호스트에 있는 이름)
+    try {
+      const r = await fetch(new URL('all_categories.json', String(location.href)).toString(), { cache: 'no-store' });
+      const j = await r.json();
+      if (!j || !j.trees || !Array.isArray(j.trees[want])) throw new Error('사본을 읽지 못했습니다');
+      a.meta = j.meta;
+      a.trees[want] = j.trees[want];
+      a.data = { mall: want, meta: j.meta, tree: j.trees[want] };
+      a.err = '';
+      a.src = 'static';
+      a.idx = null;
+    } catch (e2) {
+      if (want === 'amazon_us') {
+        try {
+          const r = await fetch(new URL('amz_us_categories.json', String(location.href)).toString(), { cache: 'no-store' });
+          const j = await r.json();
+          if (!j || !Array.isArray(j.tree)) throw new Error('사본을 읽지 못했습니다');
+          a.meta = j.meta;
+          a.trees['amazon_us'] = j.tree;
+          a.data = { mall: 'amazon_us', meta: j.meta, tree: j.tree };
+          a.err = '';
+          a.src = 'static';
+          a.idx = null;
+        } catch (e3) { /* 아래에서 사유를 보여 준다 */ }
+      }
     }
   }
   a.loading[want] = false;
@@ -7546,9 +7560,9 @@ startApp_();
         [지금 업데이트] → 앱이면 `SNMApp.reloadFresh()`(캐시 비우고 다시 로드),
                         브라우저면 캐시를 비트는 주소(`?_v=<지문>`)로 `location.replace`.
    GAS `/exec`(시트 메뉴 모달)로 열린 화면에는 `version.json` 이 없다 — 지문이 빌드 때 바뀌지 않은
-   `761b96b8bf60` 그대로이므로 이 감시를 아예 걸지 않는다.
+   `f477201fff11` 그대로이므로 이 감시를 아예 걸지 않는다.
    ═══════════════════════════════════════════════════════════════════════════ */
-const SNM_BUILD_ID = '761b96b8bf60';   // ← build_static.py 가 12자리 빌드 지문으로 바꾼다
+const SNM_BUILD_ID = 'f477201fff11';   // ← build_static.py 가 12자리 빌드 지문으로 바꾼다
 const SNM_UPD = {
   live: /^[0-9a-f]{8,40}$/.test(String(SNM_BUILD_ID)),   // 빌드된 정적 화면일 때만 감시한다
   busy: false, lastTry: 0, found: '', builtAt: '', later: '',
