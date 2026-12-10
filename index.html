@@ -7560,9 +7560,9 @@ startApp_();
         [지금 업데이트] → 앱이면 `SNMApp.reloadFresh()`(캐시 비우고 다시 로드),
                         브라우저면 캐시를 비트는 주소(`?_v=<지문>`)로 `location.replace`.
    GAS `/exec`(시트 메뉴 모달)로 열린 화면에는 `version.json` 이 없다 — 지문이 빌드 때 바뀌지 않은
-   `f477201fff11` 그대로이므로 이 감시를 아예 걸지 않는다.
+   `f2ea1c2c9c71` 그대로이므로 이 감시를 아예 걸지 않는다.
    ═══════════════════════════════════════════════════════════════════════════ */
-const SNM_BUILD_ID = 'f477201fff11';   // ← build_static.py 가 12자리 빌드 지문으로 바꾼다
+const SNM_BUILD_ID = 'f2ea1c2c9c71';   // ← build_static.py 가 12자리 빌드 지문으로 바꾼다
 const SNM_UPD = {
   live: /^[0-9a-f]{8,40}$/.test(String(SNM_BUILD_ID)),   // 빌드된 정적 화면일 때만 감시한다
   busy: false, lastTry: 0, found: '', builtAt: '', later: '',
@@ -7757,7 +7757,9 @@ const PANELS_FALLBACK = [
       note: '오늘 처리할 것을 한 장에 — 주문·배송·정산·클레임·경보·재고감시·매입가 미입력·세금. 숫자는 서버가 센 값(못 읽으면 —).' },
     { key: 'now', label: '현황', tab: 'home', badge: '', ded: 'now',
       note: '마켓분석 대시보드 — 기간·사업자별 KPI·마켓별 매출·구매처 비중·상위 상품. 매입가 미입력은 4-2 화면으로 나갔습니다.' },
-    { key: 'notice', label: '알림', tab: 'notice', badge: 'alerts', note: '' }] },
+    { key: 'notice', label: '알림', tab: 'notice', badge: 'alerts', note: '' },
+    { key: 'aihub', label: 'AI 허브', tab: 'home', badge: '', ded: 'aihub',
+      note: 'AI(대박이·클로드·GPT·피미나이·피클·키링)에게 일을 맡기고 결과를 승인합니다 — AI 는 제안만, 반영은 승인 뒤.' }] },
   { n: 1, key: 'sourcing', label: '소싱·등록', short: '소싱', icon: '🛒', tagline: '무엇을 팔까 — 골라서 올린다', screens: [
     { key: 'market', label: '시장 신호', tab: 'home', badge: '',
       note: '지금은 마켓분석(현황) 화면을 그대로 보여 줍니다.' },
@@ -8502,6 +8504,324 @@ function pDiagHtml_() {
     </div>`;
 }
 
+/* ── 0-4 AI 허브 (2026-12-10) ───────────────────────────────────────────────
+   대표 지시 "멀티 AI 허브 … 설계 보완·검증·구현". 6패널을 늘리지 않고 홈 안의 화면으로 둔다.
+   · 화면은 **판정하지 않는다**: 건수·상태·제안은 서버(apiAiHub)가 센 값이고, 여기서는 이름만 옮긴다.
+   · [승인]/[보류]/[반려]는 사람만 — 서버가 긴급 열쇠(실행기) 세션을 거절한다. 판이 다르면 쓰기를 잠근다.
+   · C군(피클·키링·뮤즈)은 연동이 아니라 **전달**이다: 카드 [복사] · [공유](navigator.share) · 회신 붙여넣기.
+   · 앱 스킴(pickle://)·접근성 서비스·루팅 자동화는 쓰지 않는다(깨지기 쉽고 동의 경계를 넘는다). */
+const AIH_AGENT_FALLBACK = [
+  { id: 'pickle', label: '피클 (후추)', kind: 'human' },
+  { id: 'daebagi', label: '대박이 (Codex)', kind: 'cli' },
+  { id: 'gpt', label: 'GPT', kind: 'http' },
+  { id: 'claude', label: '클로드', kind: 'http' },
+  { id: 'gemini', label: '제미나이', kind: 'http' },
+  { id: 'openbot', label: '오픈봇·오픈클로', kind: 'human' },
+  { id: 'keyring', label: '키링·뮤즈', kind: 'human' },
+  { id: 'repo', label: 'GitHub 이슈 (슈붕이)', kind: 'repo' }
+];
+const AIH_ROLE_FALLBACK = ['sourcing-scout', 'lister', 'pricer', 'order-runner', 'cs-drafter',
+  'reviewer', 'ops-analyst', 'researcher'];
+const AIH_ROLE_LABEL = {
+  'sourcing-scout': '소싱 후보', 'lister': '등록·문구', 'pricer': '가격 계산',
+  'order-runner': '주문·발주', 'cs-drafter': 'CS 초안', 'reviewer': '검토·리뷰',
+  'ops-analyst': '운영 분석', 'researcher': '조사'
+};
+const AIH_STATUS_TONE = {
+  '대기': 't-warn', '승인대기': 't-warn', '실행중': 't-ok', '승인': 't-ok',
+  '보류': 't-muted', '완료': 't-ok', '실패': 't-stop', '만료': 't-muted', '반려': 't-stop'
+};
+const AIH_RISK_LABEL = { info: '읽기', draft: '초안', money: '돈', customer: '고객', legal: '법' };
+
+function aihAgentKind_(hub, id) {
+  const list = (hub && hub.agents) || AIH_AGENT_FALLBACK;
+  for (let i = 0; i < list.length; i++) if (String(list[i].id) === String(id)) return String(list[i].kind || 'human');
+  return 'human';
+}
+function aihKindLabel_(kind) {
+  return kind === 'human' ? '사람 손' : (kind === 'cli' ? 'CLI' : (kind === 'repo' ? 'GitHub' : 'API'));
+}
+/** C군 카드 — 사람이 앱에 붙여넣을 글(요약 + 봉투 JSON). 서버 봉투를 그대로 싣는다(요약·변형 금지). */
+function aihCardText_(row) {
+  const t = (row && row.task) || {};
+  const refs = (t.refs || []).map(r => String(r.type) + ':' + String(r.id)).join(', ');
+  const inputs = t.inputs || {};
+  const lines = [
+    '# 작업: ' + String(t.task_id || (row && row.task_id) || ''),
+    '- 역할: ' + String(t.role || '') + ' · 의도: ' + String(t.intent || ''),
+    '- 대상: ' + (refs || '없음'),
+    '- 해줄 일: ' + String(inputs.instructions || inputs.ask || '(아래 봉투의 intent·inputs 를 보세요)'),
+    '- 지켜야 할 것: 제안만(no_write) · 최대 ' + String((t.constraints || {}).max_runtime_s || 300) + '초',
+    '- 돌려줄 형식: 아래 ns.result/v1 JSON 하나',
+    '',
+    '```json',
+    JSON.stringify(t, null, 1),
+    '```'
+  ];
+  return lines.join('\n');
+}
+function aihCopyText_(text) {
+  try {
+    if (navigator && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => toast('복사했습니다 — 앱에 붙여넣으세요.'),
+        () => aihCopyFallback_(text));
+      return;
+    }
+  } catch (e) { /* 아래 폴백 */ }
+  aihCopyFallback_(text);
+}
+function aihCopyFallback_(text) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand && document.execCommand('copy');
+    if (ta.parentNode) ta.parentNode.removeChild(ta);
+    toast(ok ? '복사했습니다 — 앱에 붙여넣으세요.' : '복사하지 못했습니다 — [JSON 보기]로 열어 직접 선택하세요.');
+  } catch (e) {
+    toast('복사하지 못했습니다 — [JSON 보기]로 열어 직접 선택하세요.');
+  }
+}
+/** 공유 시트 — 대상 앱은 **사용자가 고른다**(피클·키링·뮤즈·ChatGPT 전부 같은 방식). */
+function aihShare_(id) {
+  const st = pD_('aihub');
+  const row = ((st.hub && st.hub.rows) || []).filter(r => String(r.task_id) === String(id))[0];
+  if (!row) { toast('작업을 찾지 못했습니다.'); return; }
+  const text = aihCardText_(row);
+  const title = 'AI 작업 ' + String(id);
+  try {
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      navigator.share({ title: title, text: text }).catch(() => aihCopyText_(text));
+      return;
+    }
+  } catch (e) { /* 공유 시트가 없으면 복사 */ }
+  aihCopyText_(text);
+}
+function aihShowJson_(id) {
+  const st = pD_('aihub');
+  const row = ((st.hub && st.hub.rows) || []).filter(r => String(r.task_id) === String(id))[0];
+  if (!row) return;
+  const box = document.getElementById('aih-json-' + id);
+  if (!box) return;
+  box.style.display = box.style.display === 'none' ? 'block' : 'none';
+}
+
+function pAiHubHtml_() {
+  const st = pD_('aihub');
+  const hub = st.hub;
+  const agents = (hub && hub.agents) || AIH_AGENT_FALLBACK;
+  const roles = (hub && hub.roles) || AIH_ROLE_FALLBACK;
+  const counts = (hub && hub.counts) || {};
+  const rows = (hub && hub.rows) || [];
+  const n = k => (hub && counts[k]) ? Number(counts[k]) : 0;
+  let html = '';
+  if (!hub && st.err) {
+    html += `<div class="card" style="border-color:#fecaca"><b>AI 허브를 읽지 못했습니다</b>
+      <div class="muted">${esc(st.err)}</div>
+      <button class="btn" onclick="pReload('aihub')">다시 시도</button></div>`;
+  }
+  const tiles = [
+    ['대기', n('대기')], ['승인대기', n('승인대기')], ['실행중', n('실행중')], ['완료', n('완료')]
+  ].map(x => `<span class="chip ${x[1] ? 'on' : ''}">${esc(x[0])} ${x[1]}</span>`).join('');
+  html += `<div class="card">
+    <h2 style="font-size:14px">🤖 AI 허브 <span class="muted">AI 는 제안만 — 승인 전에는 아무것도 바뀌지 않습니다</span></h2>
+    <div class="frow" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">${tiles}</div>
+    <div class="muted" style="font-size:11.5px;margin-bottom:8px">
+      ${hub ? '기준 ' + esc(hub.at || '') + ' · 전체 ' + Number(hub.total || 0) + '건'
+        + (hub.oldest_wait ? ' · 가장 오래된 대기 ' + esc(hub.oldest_wait) + ' (' + esc(pHours_(hub.oldest_hours)) + ' 전)' : '')
+        + (hub.running ? ' · 실행중 ' + esc(hub.running) : '') : '불러오는 중…'}
+    </div>
+    <div class="muted" style="font-size:11.5px;line-height:1.7">
+      · <b>CLI·API·GitHub</b> 는 정해진 주기(1분)에 실행기가 집어 갑니다(대기 → 실행중 → 결과).<br>
+      · <b>사람 손(피클·키링·뮤즈)</b> 은 앱이 없어 [복사]/[공유]로 넘기고, 답을 [회신 붙여넣기]로 받습니다.<br>
+      · 가격·고객 발송·법적 고지(돈·고객·법)는 AI 가 실행하지 않습니다 — 승인해도 기존 실행 경로가 반영합니다.
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn" onclick="pAiHubFresh()">↻ 새로고침</button>
+    </div>
+  </div>`;
+
+  html += `<div class="card" style="margin-top:12px">
+    <h2 style="font-size:14px">➕ 새 작업</h2>
+    <div class="frow" style="gap:8px;flex-wrap:wrap">
+      <label class="muted" style="font-size:11.5px">대상 AI
+        <select id="aih-agent" class="btn">${agents.map(a => `<option value="${esc(a.id)}">${esc(a.label)} · ${esc(aihKindLabel_(a.kind))}</option>`).join('')}</select>
+      </label>
+      <label class="muted" style="font-size:11.5px">역할
+        <select id="aih-role" class="btn">${roles.map(r => `<option value="${esc(r)}">${esc(AIH_ROLE_LABEL[r] || r)}</option>`).join('')}</select>
+      </label>
+      <label class="muted" style="font-size:11.5px">의도(영문 슬러그)
+        <input id="aih-intent" class="btn" value="review" style="width:150px" />
+      </label>
+    </div>
+    <label class="muted" style="font-size:11.5px;display:block;margin-top:6px">대상(한 줄에 하나, type:id — 예: product:9733771221 · sheet_row:상품마스터/412)
+      <textarea id="aih-targets" class="btn" rows="2" style="width:100%"></textarea>
+    </label>
+    <label class="muted" style="font-size:11.5px;display:block;margin-top:6px">해줄 일(사람 말로)
+      <textarea id="aih-ask" class="btn" rows="3" style="width:100%" placeholder="예: 11번가 역마진 옵션의 인상안을 계산해 표로. 정상가 기준 총원가+목표마진 30%."></textarea>
+    </label>
+    <div class="row" style="margin-top:8px">
+      <button class="btn primary" onclick="pAiEnqueue()">작업 등록</button>
+      <span class="muted" style="font-size:11.5px">제안 전용(no_write)으로 등록됩니다 — AI 가 마켓을 바꾸지 않습니다.</span>
+    </div>
+  </div>`;
+
+  html += `<div class="card" style="margin-top:12px">
+    <h2 style="font-size:14px">📋 작업 큐 <span class="muted">대기 → 승인대기 → 승인 → 완료</span></h2>`;
+  if (!rows.length) {
+    html += `<div class="muted">아직 AI 에게 보낸 일이 없습니다 — 위에서 [작업 등록]을 눌러 보세요.</div>`;
+  } else {
+    html += `<div style="overflow-x:auto"><table style="font-size:12px"><thead><tr>
+      <th>작업</th><th>AI</th><th>역할·의도</th><th>대상</th><th>상태</th><th>결과</th><th>처리</th>
+    </tr></thead><tbody>`;
+    rows.slice(0, 40).forEach(r => {
+      const id = String(r.task_id || r['작업ID'] || '');
+      const status = String(r['상태'] || '');
+      const result = r.result || null;
+      const proposals = result ? Number(result.proposed_total || 0) : 0;
+      const human = aihAgentKind_(hub, r['에이전트'] || (r.task && r.task.agent && r.task.agent.id)) === 'human';
+      html += `<tr>
+        <td><b>${esc(id)}</b><div class="muted" style="font-size:10.5px">${esc(r['생성시각'] || '')}${r['시도'] ? ' · 시도 ' + Number(r['시도']) : ''}</div></td>
+        <td>${esc(r['에이전트'] || '—')}<div class="muted" style="font-size:10.5px">${esc(aihKindLabel_(r['종류']))}</div></td>
+        <td>${esc(AIH_ROLE_LABEL[r['역할']] || r['역할'] || '')}<div class="muted" style="font-size:10.5px">${esc((r.task && r.task.intent) || '')}</div></td>
+        <td style="max-width:200px;white-space:normal">${esc(String(r['대상'] || '—').slice(0, 80))}</td>
+        <td><span class="badge ${AIH_STATUS_TONE[status] || 't-muted'}">${esc(status)}</span>
+          ${r['승인'] ? `<div class="muted" style="font-size:10.5px">${esc(String(r['승인']).slice(0, 40))}</div>` : ''}</td>
+        <td style="max-width:260px;white-space:normal">${esc(String(r['결과요약'] || '—').slice(0, 120))}
+          ${proposals ? `<div class="muted" style="font-size:10.5px">제안 ${proposals}건${result && result.confidence ? ' · 확신 ' + esc(result.confidence) : ''}</div>` : ''}</td>
+        <td>
+          ${status === '대기' ? `<button class="btn" data-pai="reject" data-pid="${esc(id)}">반려</button>` : ''}
+          ${status === '승인대기' ? `<button class="btn primary" data-pai="approve" data-pid="${esc(id)}">승인</button>
+            <button class="btn" data-pai="hold" data-pid="${esc(id)}">보류</button>
+            <button class="btn" data-pai="reject" data-pid="${esc(id)}">반려</button>` : ''}
+          ${status === '보류' ? `<button class="btn" data-pai="approve" data-pid="${esc(id)}">다시 승인</button>` : ''}
+          ${human ? `<button class="btn" data-pai="copy" data-pid="${esc(id)}">복사</button>
+            <button class="btn" data-pai="share" data-pid="${esc(id)}">공유</button>` : ''}
+          <button class="btn" data-pai="json" data-pid="${esc(id)}">JSON</button>
+        </td>
+      </tr>`;
+      html += `<tr><td colspan="7" style="padding:0"><div id="aih-json-${esc(id)}" style="display:none">`;
+      html += `<div class="muted" style="font-size:11px;margin:4px 0">사람 손 전달 카드</div>
+        <textarea rows="6" style="width:100%;font-size:11px">${esc(aihCardText_(r))}</textarea>`;
+      if (result && result.proposals && result.proposals.length) {
+        html += `<div class="muted" style="font-size:11px;margin:6px 0">제안 상위 ${result.proposals.length}건</div>
+          <table style="font-size:11px"><thead><tr><th>종류</th><th>대상</th><th>전→후</th><th>위험</th><th>이유</th></tr></thead><tbody>
+          ${result.proposals.map(a => `<tr><td>${esc(a.kind || '')}</td><td>${esc(a.resource || '')}</td>
+            <td>${esc(String(a.before === undefined ? '' : a.before))} → ${esc(String(a.after === undefined ? '' : a.after))}</td>
+            <td>${esc(AIH_RISK_LABEL[a.risk] || a.risk || '')}</td>
+            <td style="max-width:260px;white-space:normal">${esc(String(a.reason || '').slice(0, 120))}</td></tr>`).join('')}
+          </tbody></table>`;
+      }
+      if (result && (result.not_verified || []).length) {
+        html += `<div class="muted" style="font-size:11px;margin-top:4px">확인 안 된 것: ${esc(result.not_verified.join(' · '))}</div>`;
+      }
+      if (human || status === '보류' || status === '실행중') {
+        html += `<div class="muted" style="font-size:11px;margin-top:6px">회신 붙여넣기 — 앱이 돌려준 ns.result/v1 JSON 을 붙이세요</div>
+          <textarea id="aih-reply-${esc(id)}" rows="3" style="width:100%;font-size:11px" placeholder="{&quot;schema&quot;:&quot;ns.result/v1&quot;, …}"></textarea>
+          <button class="btn" data-pai="reply" data-pid="${esc(id)}">회신 반영</button>`;
+      }
+      html += `</div></td></tr>`;
+    });
+    html += `</tbody></table></div>`;
+  }
+  html += `<div class="muted" style="margin-top:8px;font-size:11.5px;line-height:1.7">
+      · 승인은 <b>로그인한 사람</b>만 누를 수 있습니다(실행기·긴급 열쇠로는 거절).<br>
+      · 돈·고객·법 제안은 승인해도 <b>기존 실행 경로</b>(승인 게이트)가 반영합니다 — 이 화면이 마켓을 부르지 않습니다.<br>
+      · 30분 안에 답이 없으면 만료됩니다 — 다시 보내면 새 작업입니다(멱등키가 같은 요청은 하나로 합칩니다).
+    </div>
+  </div>`;
+  return html;
+}
+
+function pAiHubFresh() {
+  const st = pD_('aihub');
+  st.hub = null; st.tryAt = 0; st.err = '';
+  pLoad_('aihub', s => pAiHubLoad_(s, true), 30000);
+  render();
+}
+function pAiHubLoad_(st, fresh) {
+  const s = st || pD_('aihub');
+  return call('apiAiHub', fresh ? { fresh: true, limit: 40 } : { limit: 40 })
+    .then(r => { s.hub = r; });
+}
+/** 화면 폼 → 봉투의 최소 칸. task_id·멱등키·기본값은 서버(aihCompleteTask_)가 채운다. */
+function aihFormTask_() {
+  const val = id => {
+    const el = document.getElementById(id);
+    return el ? String(el.value || '').trim() : '';
+  };
+  const agentId = val('aih-agent') || 'human';
+  const hub = pD_('aihub').hub;
+  const refs = val('aih-targets').split(/[\n,]+/).map(x => x.trim()).filter(Boolean).map(x => {
+    const i = x.indexOf(':');
+    return i > 0 ? { type: x.slice(0, i).trim(), id: x.slice(i + 1).trim() } : { type: 'note', id: x };
+  });
+  return {
+    role: val('aih-role') || 'reviewer',
+    intent: val('aih-intent') || 'review',
+    agent: { id: agentId, kind: aihAgentKind_(hub, agentId) },
+    refs: refs,
+    inputs: { instructions: val('aih-ask') },
+    scope: { tenant: '에스엔엠글로벌' }
+  };
+}
+async function pAiEnqueue_() {
+  const blocked = writeBlocked_(S.versionGate, 'apiAiTaskEnqueue', ['apiAiTaskEnqueue']);
+  if (blocked) { toast(blocked); return; }
+  const task = aihFormTask_();
+  if (!String((task.inputs || {}).instructions || '').trim()) {
+    toast('해줄 일을 한 줄이라도 적어 주세요.'); return;
+  }
+  try {
+    const r = await call('apiAiTaskEnqueue', {
+      tasks: [task], runner: 'snm-view', origin: 'snm-view/홈/AI허브'
+    }, S.key);
+    const added = Number((r && r.added) || 0);
+    const ids = (r && r.task_ids) || [];
+    toast(added ? '등록했습니다 — ' + ids.join(', ') + (r.skipped ? ' (건너뜀 ' + r.skipped + ')' : '')
+      : '등록하지 못했습니다 — ' + (((r && r.skipped_ids) || [])[0] || '형식 확인'));
+  } catch (e) {
+    toast('등록하지 못했습니다 — ' + ((e && e.message) || e));
+  }
+  pAiHubFresh();
+}
+async function pAiDecide_(id, decision) {
+  if (!id) return;
+  if (!S.versionGate || S.versionGate.locked) { toast('쓰기 잠금: 서버 판을 확인하는 중입니다'); return; }
+  try {
+    const r = await call('apiAiTaskApprove', {
+      task_id: id, decision: decision === 'hold' ? 'hold' : (decision === 'reject' ? 'reject' : 'approve')
+    }, S.key);
+    toast((decision === 'hold' ? '보류했습니다 — ' : (decision === 'reject' ? '반려했습니다 — ' : '승인했습니다 — '))
+      + id + (r && r.status ? ' (' + r.status + ')' : ''));
+  } catch (e) {
+    toast('처리하지 못했습니다 — ' + ((e && e.message) || e));
+  }
+  pAiHubFresh();
+}
+/** 회신 붙여넣기 → 결과 봉투 검증은 서버가 한다(화면은 JSON 인지만 본다). */
+async function pAiReply_(id) {
+  const box = document.getElementById('aih-reply-' + id);
+  const raw = box ? String(box.value || '').trim() : '';
+  if (!raw) { toast('붙여넣은 회신이 없습니다.'); return; }
+  let result = null;
+  try {
+    result = JSON.parse(raw);
+  } catch (e) {
+    const m = raw.match(/\{[\s\S]*\}/);
+    try { result = m ? JSON.parse(m[0]) : null; } catch (e2) { result = null; }
+  }
+  if (!result || typeof result !== 'object') { toast('JSON 을 찾지 못했습니다 — ns.result/v1 봉투를 붙여 주세요.'); return; }
+  try {
+    const r = await call('apiAiTaskReport', { task_id: id, result: result }, S.key);
+    toast('회신을 반영했습니다 — ' + id + (r && r.status ? ' (' + r.status + ')' : ''));
+  } catch (e) {
+    toast('반영하지 못했습니다 — ' + ((e && e.message) || e));
+  }
+  pAiHubFresh();
+}
+
 /* ── 화면 이름 → 전용 렌더러 ───────────────────────────────────────────── */
 const PANEL_DED = {
   todo: { load: () => {
@@ -8518,6 +8838,7 @@ const PANEL_DED = {
   }, html: pTodoHtml_ },
   now: { html: pNowHtml_ },
   stock: { load: () => { if (!pD_('stock').guard) pLoad_('stock', st => pStockLoad_(st, false), 30000); }, html: pStockHtml_ },
+  aihub: { load: () => { if (!pD_('aihub').hub) pLoad_('aihub', st => pAiHubLoad_(st, false), 30000); }, html: pAiHubHtml_ },
   catalog: { html: pCatHtml_ },
   settle: { html: pSettleHtml_ },
   cost: { html: pCostHtml_ },
@@ -8533,6 +8854,16 @@ const PANEL_DED = {
 document.addEventListener('click', e => {
   const t = e.target && e.target.closest ? e.target.closest('[data-pstock]') : null;
   if (t) { pStockDecide_(t.getAttribute('data-pid'), t.getAttribute('data-pstock')); return; }
+  const a = e.target && e.target.closest ? e.target.closest('[data-pai]') : null;
+  if (a) {
+    const id = a.getAttribute('data-pid'), act = a.getAttribute('data-pai');
+    if (act === 'copy') { const row = ((pD_('aihub').hub || {}).rows || []).filter(r => String(r.task_id) === String(id))[0]; aihCopyText_(aihCardText_(row || {})); }
+    else if (act === 'share') aihShare_(id);
+    else if (act === 'json') aihShowJson_(id);
+    else if (act === 'reply') pAiReply_(id);
+    else pAiDecide_(id, act);
+    return;
+  }
 });
 function pReload(key) {
   const st = pD_(key);
