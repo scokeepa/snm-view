@@ -700,6 +700,18 @@
     .amz-q:focus{border-color:var(--brand)}
     .amz-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
     .amz-tools .btn{padding:6px 10px;font-size:12px}
+    .amz-malls{display:flex;gap:6px;overflow-x:auto;padding:6px 0 2px;-webkit-overflow-scrolling:touch}
+    .amz-malls::-webkit-scrollbar{display:none}
+    .amz-mall{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;padding:6px 11px;
+      border-radius:10px 10px 3px 3px;border:1px solid var(--line);background:#f3f1ea;
+      color:#4b5563;font-size:12px;font-weight:600;font-family:inherit;cursor:pointer;
+      white-space:nowrap;min-height:32px}
+    .amz-mall .rg{font-size:9.5px;letter-spacing:.05em;color:#9ca3af;font-weight:700}
+    .amz-mall.on{background:var(--dark);color:#fff;border-color:var(--dark);font-weight:700}
+    .amz-mall.on .rg{color:#fdba74}
+    .amz-mall.empty{opacity:.55}
+    .amz-mall .n{font-size:10.5px;font-weight:700;background:var(--brand);color:#fff;
+      border-radius:999px;padding:1px 6px}
     .amz-chips{display:flex;gap:6px;overflow-x:auto;padding:6px 0 2px;-webkit-overflow-scrolling:touch}
     .amz-chips::-webkit-scrollbar{display:none}
     .amz-chip{flex:0 0 auto;padding:6px 11px;border-radius:999px;border:1px solid var(--line);
@@ -6592,20 +6604,19 @@ function scrNotice() {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   아마존 US 1·2·3차 카테고리 체크리스트 (SOP 115 · 2026-12-10)
+   전 소싱처 1·2·3차 카테고리 체크리스트 (SOP 116 · 2026-12-10)
    ───────────────────────────────────────────────────────────────────────────
-   왜: 대표 지시 *"이렇게 좁게 보고 있으니 소싱이 매번 똑같지"* · *"아마존 카테고리
-   1차2차3차를 전부 학습하고 sop 업데이트후 체크리스트 체크할 수 있게 다시 보여줘"*.
-   소싱이 같은 품목으로 돌아온 이유는 판정 기준이 아니라 **출발점**이었다. Pickle
-   미니앱(`mini-apps/category-picker`)에 있던 것을 앱스 안으로 옮기고, 고른 곳을
-   **대박이·피클·버터에게 바로 넘길 수 있게**(요약+JSON 복사) 붙였다.
+   왜: 대표 지시 *"아마존 카테고리 체크리스트 미니앱을 우리가 아는 모든 소싱처의
+   카테고리로 만들어. 이때 소싱처 별로 구분한다. 카테고리는 한글화한다"*.
+   아마존 US 하나만 보던 체크리스트를 아마존 JP·DE·UK·AU, 라쿠텐, 야후, 월마트,
+   이베이, 네이버쇼핑까지 넓히고, 이름은 전부 한국어로 옮겼다(사전에 없으면 원문).
 
    지키는 선
-    · 판정하지 않는다 — 마진·규제·지재권은 SOP 66·72·113 과 Gate 26 RX·32 PA 가 상품 단위로.
+    · 판정하지 않는다 — 마진·규제·지재권은 SOP 66·72·113 과 Gate 가 상품 단위로.
     · 시트·마켓을 건드리지 않는다 — 고른 곳은 ① 이 브라우저(localStorage)와 ② 앱스가 이미
       쓰는 스크립트 속성(`apiAmzPickSave`/`apiAmzPickGet`, 한 사람 한 칸)에만 남는다.
-      시트에 새 탭을 만들지 않는다(조상문 님 측 동기화와 부딪히지 않게).
-    · 지어내지 않는다 — 서버가 준 트리만 그리고, 카테고리를 만들지 않는다.
+    · 지어내지 않는다 — 서버가 준 트리만 그리고, 수집 실패한 몰은 사유를 그대로 적는다.
+    · 고른 값의 키는 `amz:<몰>:l1|:l2|:l3:<id>` — 몰이 빠진 옛 키는 아마존 US 로 읽는다.
    ═══════════════════════════════════════════════════════════════════════════ */
 // <amz-cat>
 const AMZ_PICK_LS = 'ns.amz.pick.v1';       // 이 브라우저 — 서버 저장과 같은 키 모양을 쓴다
@@ -6614,7 +6625,8 @@ const AMZ_RENDER_CAP = 900;                 // 한 번에 그리는 3차 수(폰
 function amzState_() {
   if (!S.amz) {
     S.amz = {
-      data: null, err: '', busy: false, src: '', idx: null,
+      data: null, meta: null, err: '', busy: false, src: '', idx: null,
+      mall: 'amazon_us', trees: {}, loading: {},
       q: '', l1: 'ALL', only: false, openL1: {}, openL2: {},
       pick: amzPickLoad_(), server: null, saveState: '', timer: null, asked: false
     };
@@ -6622,11 +6634,21 @@ function amzState_() {
   return S.amz;
 }
 
+/** 옛 키(몰 없음)는 아마존 US 로 옮겨 읽는다 — 저장값을 잃지 않는다. */
+function amzPickMigrate_(o) {
+  const out = {};
+  Object.keys(o || {}).forEach(k => {
+    const kk = String(k).replace(/^amz:/, '');
+    const ok = /^[a-z0-9_]+:(l1:[A-Za-z0-9_-]+|l2:[0-9]+|l3:[0-9]+)$/i.test(kk);
+    out[ok ? kk : ('amazon_us:' + kk)] = o[k];
+  });
+  return out;
+}
 function amzPickLoad_() {
   try {
     const raw = localStorage.getItem(AMZ_PICK_LS);
     const o = raw ? JSON.parse(raw) : {};
-    return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
+    return (o && typeof o === 'object' && !Array.isArray(o)) ? amzPickMigrate_(o) : {};
   } catch (e) { return {}; }
 }
 function amzPickKeep_() {
@@ -6635,25 +6657,41 @@ function amzPickKeep_() {
   catch (e) { /* 사생활 보호 모드 — 서버 저장이 남는다 */ }
 }
 
+/** 고른 값의 키 — 몰을 앞에 붙인다(몰마다 id 가 겹친다). */
+function amzKeyMall_(key) { return String(key).split(':')[0] || 'amazon_us'; }
+function amzKeyTail_(key) { const p = String(key).split(':'); return p.slice(1).join(':'); }
+
+function amzMalls_() { const a = amzState_(); return (a.meta && a.meta.malls) || []; }
+function amzMallMeta_(id) {
+  const m = amzMalls_().filter(x => x.id === id);
+  return m.length ? m[0] : { id: id, short: id, title: id, counts: {}, status: '' };
+}
+/** 지금 화면의 트리 — 캐시에 있으면 그것, 없으면 비운다(깜빡임 방지). */
+function amzTree_() {
+  const a = amzState_();
+  return a.trees[a.mall] || (a.data && a.data.mall === a.mall ? a.data.tree : []) || [];
+}
+
 /** 트리 한 번 훑어 key → {경로·이름·id} 색인을 만든다(라벨을 주소·속성에 싣지 않으려고). */
 function amzIndex_() {
   const a = amzState_();
-  if (a.idx) return a.idx;
-  const idx = {};
+  const tree = amzTree_();
+  if (a.idx && a.idx.__mall === a.mall && a.idx.__tree === tree) return a.idx;
+  const idx = { __mall: a.mall, __tree: tree };
   const walk = (nodes, lv, tk, te, l1id, l2id) => {
     (nodes || []).forEach(n => {
-      const id = String(n[0] || ''), en = String(n[1] || ''), ko = String(n[2] || n[1] || '');
+      const id = String(n[0] || ''), ko = String(n[1] || ''), en = String(n[2] || n[1] || '');
       const l1x = lv === 1 ? id : l1id, l2x = lv === 2 ? id : l2id;
-      const key = (lv === 1 ? 'l1:' : lv === 2 ? 'l2:' : 'l3:') + id;
+      const key = a.mall + ':' + (lv === 1 ? 'l1:' : lv === 2 ? 'l2:' : 'l3:') + id;
       if (key && !idx[key]) {
-        idx[key] = { key: key, lv: lv, id: id, en: en, ko: ko,
-          pathKo: tk.concat(ko).join(' › '), pathEn: te.concat(en).join(' › '),
+        idx[key] = { key: key, mall: a.mall, lv: lv, id: id, en: en, ko: ko || en,
+          pathKo: tk.concat(ko || en).join(' › '), pathEn: te.concat(en).join(' › '),
           l1: l1x || '', l2: l2x || '' };
       }
-      if (lv < 3) walk(n[3], lv + 1, tk.concat(ko), te.concat(en), l1x, l2x);
+      if (lv < 3) walk(n[3], lv + 1, tk.concat(ko || en), te.concat(en), l1x, l2x);
     });
   };
-  walk((a.data && a.data.tree) || [], 1, [], [], '', '');
+  walk(tree, 1, [], [], '', '');
   a.idx = idx;
   return idx;
 }
@@ -6664,13 +6702,17 @@ function amzLabel_(it) {
   return ko + (en && en !== ko ? ' (' + en + ')' : '');
 }
 function amzCountL1_(l1) {
-  const pick = amzState_().pick;
-  let n = pick['l1:' + l1[0]] ? 1 : 0;
+  const a = amzState_(), p = a.mall + ':';
+  let n = a.pick[p + 'l1:' + l1[0]] ? 1 : 0;
   (l1[3] || []).forEach(l2 => {
-    if (pick['l2:' + l2[0]]) n++;
-    (l2[3] || []).forEach(l3 => { if (pick['l3:' + l3[0]]) n++; });
+    if (a.pick[p + 'l2:' + l2[0]]) n++;
+    (l2[3] || []).forEach(l3 => { if (a.pick[p + 'l3:' + l3[0]]) n++; });
   });
   return n;
+}
+function amzCountMall_(id) {
+  const a = amzState_(), p = id + ':';
+  return Object.keys(a.pick).filter(k => k.indexOf(p) === 0).length;
 }
 function amzHit_(n, q) {
   return String(n[1] || '').toLowerCase().indexOf(q) >= 0
@@ -6683,26 +6725,42 @@ function amzNow_() {
     + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
 }
 
-/* ── 받기: 앱스 서버 → (구 서버면) 정적 사본 → 안내 ─────────────────────── */
-async function amzLoad_() {
+/* ── 받기: 앱스 서버(몰별) → (구 서버면) 아마존 US 정적 사본 → 안내 ──────── */
+async function amzLoad_(mall) {
   const a = amzState_();
-  if (a.data || a.busy) return a;
+  const want = mall || a.mall;
+  if (a.loading[want]) return a;
+  if (a.trees[want]) { if (want === a.mall) a.err = ''; return a; }
+  a.loading[want] = true;
   a.busy = true;
   try {
-    const d = await call('apiAmzCategories', {});
+    const d = await call('apiAmzCategories', { mall: want });
     if (!d || d.ok !== true || !Array.isArray(d.tree)) {
       throw new Error((d && d.error) || '카테고리 목록이 비어 있습니다');
     }
-    a.data = d; a.err = ''; a.src = 'api'; a.idx = null;
+    a.meta = d.meta;
+    a.trees[d.mall || want] = d.tree;
+    a.data = d;
+    a.err = '';
+    a.src = 'api';
+    a.idx = null;
   } catch (e) {
     a.err = String((e && e.message) || e);
-    try {
-      const r = await fetch(new URL('amz_us_categories.json', String(location.href)).toString(), { cache: 'no-store' });
-      const j = await r.json();
-      if (!j || !Array.isArray(j.tree)) throw new Error('사본을 읽지 못했습니다');
-      a.data = j; a.err = ''; a.src = 'static'; a.idx = null;
-    } catch (e2) { /* 아래에서 사유를 보여 준다 */ }
+    if (want === 'amazon_us') {
+      try {
+        const r = await fetch(new URL('amz_us_categories.json', String(location.href)).toString(), { cache: 'no-store' });
+        const j = await r.json();
+        if (!j || !Array.isArray(j.tree)) throw new Error('사본을 읽지 못했습니다');
+        a.meta = j.meta;
+        a.trees['amazon_us'] = j.tree;
+        a.data = { mall: 'amazon_us', meta: j.meta, tree: j.tree };
+        a.err = '';
+        a.src = 'static';
+        a.idx = null;
+      } catch (e2) { /* 아래에서 사유를 보여 준다 */ }
+    }
   }
+  a.loading[want] = false;
   a.busy = false;
   if (a.data && !a.asked) { a.asked = true; amzServerLoad_(true); }
   return a;
@@ -6710,7 +6768,24 @@ async function amzLoad_() {
 function amzReload_() {
   const a = amzState_();
   a.data = null; a.err = ''; a.idx = null; a.busy = false; a.asked = false;
+  a.trees = {}; a.loading = {};
   render();
+}
+
+/** 소싱처 바꾸기 — 캐시에 없으면 받아 온다. */
+async function amzMall(id) {
+  const a = amzState_();
+  const next = String(id || 'amazon_us');
+  if (next === a.mall) return;
+  a.mall = next;
+  a.l1 = 'ALL';
+  a.openL1 = {}; a.openL2 = {};
+  a.idx = null;
+  amzPaint_();
+  if (!a.trees[next]) {
+    await amzLoad_(next);
+    if (a.mall === next) amzPaint_();
+  }
 }
 
 /* ── 고른 목록 — 브라우저 + 앱스 서버(스크립트 속성, 시트 0) ─────────────── */
@@ -6728,16 +6803,38 @@ async function amzServerLoad_(silent) {
     amzPaint_();                 // 서버 값이 늦게 와도 화면에 반영한다(첫 render 전이면 무해)
   } catch (e) { /* 구 서버 — 이 브라우저 값만 쓴다 */ }
 }
+/** 서버 키(`몰:l1:id`) → 라벨. 그 몰의 트리를 아직 안 받았으면 키만 남기고 나중에 채운다. */
 function amzApplyKeys_(keys) {
-  const a = amzState_(), idx = amzIndex_();
-  const next = {};
+  const a = amzState_();
+  const missing = {};
   (keys || []).forEach(raw => {
     const k = String(raw || '').replace(/^amz:/, '');
+    const mall = amzKeyMall_(k);
+    const tree = a.trees[mall];
+    if (!tree) { missing[mall] = (missing[mall] || 0) + 1; return; }
+    const idx = amzIdxFor_(mall, tree);
     const it = idx[k];
-    if (it) next[k] = amzLabel_(it);
+    a.pick[k] = it ? amzLabel_(it) : k;
   });
-  a.pick = next;
+  a.pick = amzPickMigrate_(a.pick);
   amzPickKeep_();
+  const lack = Object.keys(missing);
+  if (lack.length) a.saveState = '서버 값 ' + (keys || []).length + '곳 중 ' + lack.length + '개 소싱처는 그 몰을 열 때 채워집니다';
+}
+/** 다른 몰의 색인(그 몰 트리로만) — 지금 화면 몰을 바꾸지 않는다. */
+function amzIdxFor_(mall, tree) {
+  const idx = {};
+  const walk = (nodes, lv, tk, te) => {
+    (nodes || []).forEach(n => {
+      const id = String(n[0] || ''), ko = String(n[1] || ''), en = String(n[2] || n[1] || '');
+      const key = mall + ':' + (lv === 1 ? 'l1:' : lv === 2 ? 'l2:' : 'l3:') + id;
+      if (!idx[key]) idx[key] = { key: key, mall: mall, lv: lv, id: id, ko: ko || en, en: en,
+        pathKo: tk.concat(ko || en).join(' › '), pathEn: te.concat(en).join(' › ') };
+      if (lv < 3) walk(n[3], lv + 1, tk.concat(ko || en), te.concat(en));
+    });
+  };
+  walk(tree, 1, [], []);
+  return idx;
 }
 function amzPull() {
   const a = amzState_();
@@ -6745,6 +6842,7 @@ function amzPull() {
   const n = a.server.count, mine = Object.keys(a.pick).length;
   if (!n) { toast('서버에 저장된 곳이 없습니다'); return; }
   if (mine && !confirm('서버에 저장된 ' + n + '곳(…' + String(a.server.at || '').slice(-5) + ')으로 바꿀까요?\n지금 이 화면의 ' + mine + '곳은 사라집니다.')) return;
+  a.pick = {};
   amzApplyKeys_(a.server.keys);
   a.saveState = '서버 값 ' + n + '곳을 불러왔습니다';
   amzPaint_();
@@ -6773,24 +6871,28 @@ async function amzSave_() {
 /* ── 화면 ─────────────────────────────────────────────────────────────────── */
 function scrAmzCategories() {
   const a = amzState_();
-  const m = (a.data && a.data.meta) || {};
+  const mm = amzMalls_().filter(x => x.id === a.mall);
+  const m = mm.length ? mm[0] : {};
   const c = m.counts || {};
-  const head = `<h2>🗂️ 아마존 카테고리 체크리스트
-    <span class="muted">1차 ${esc(String(c.l1 || '—'))} · 2차 ${esc(String(c.l2 || '—'))} · 3차 ${esc(String(c.l3 || '—'))} · Baby 제외 · SOP 115</span></h2>`;
-  if (!a.data) {
+  const nAll = Object.keys(a.pick).length;
+  const nMall = amzCountMall_(a.mall);
+  const head = `<h2>🗂️ 소싱처 카테고리 체크리스트
+    <span class="muted">소싱처 ${amzMalls_().length}곳 · ${esc(String(m.short || a.mall))} 1차 ${esc(String(c.l1 || '—'))} · 2차 ${esc(String(c.l2 || '—'))} · 3차 ${esc(String(c.l3 || '—'))} · 한국어 ${esc(String(c.pct || 0))}% · SOP 116</span></h2>`;
+  if (!a.meta && !amzTree_().length) {
     if (a.err) return head + amzErrHtml_(a);
     return head + `<div class="sempty"><b>카테고리를 받는 중…</b>
-      <span>1·2·3차 6,981개를 한 번 받아 이 화면 안에서 검색합니다.</span></div>`;
+      <span>소싱처별 1·2·3차를 한 번 받아 이 화면 안에서 검색합니다.</span></div>`;
   }
   return head
     + `<div class="amz-top" id="amzTop">${amzTopHtml_()}</div>`
     + `<div class="amz-grid" id="amzList">${amzListHtml_()}</div>`
     + `<div class="card amz-picked" id="amzPicked">${amzPickedHtml_()}</div>`
     + `<p class="muted" style="font-size:11.5px;line-height:1.65;margin-top:10px">
-        수집물 그대로입니다 — 없는 카테고리를 만들지 않습니다(수집 ${esc(String(m.collected_at || '—'))}).
-        고른 곳은 이 브라우저와 앱스 서버(스크립트 속성)에 저장되고, <b>시트·마켓은 건드리지 않습니다</b>.
-        1차 Baby 는 대표 지시로 뺐습니다. 고른 목록은 「📋 전달」로 요약+JSON 복사 → 대박이·피클·버터에게
-        그대로 붙여넣으면 됩니다(아마존 ID 포함).</p>`;
+        수집물 그대로입니다 — 없는 카테고리를 만들지 않습니다.
+        이름은 사전으로 한국어화했고, 사전에 없어 절반 넘게 외국어가 남은 이름은 원문으로 둡니다(「한국어 %」가 그 비율).
+        고른 곳 ${nAll}개 중 이 소싱처 ${nMall}개 — 고른 곳은 이 브라우저와 앱스 서버(스크립트 속성)에 저장되고,
+        <b>시트·마켓은 건드리지 않습니다</b>. 수집 실패한 소싱처(알리·1688)는 사유만 적습니다.
+        고른 목록은 「📋 전달」로 소싱처별 요약+JSON 복사 → 대박이·피클·버터에게 그대로 붙여넣으면 됩니다.</p>`;
 }
 
 function amzErrHtml_(a) {
@@ -6800,9 +6902,20 @@ function amzErrHtml_(a) {
     <b>카테고리 목록을 받지 못했습니다</b>
     <div class="muted" style="margin-top:6px">${esc(e || '사유 없음')}</div>
     <div class="muted" style="font-size:11.5px;margin-top:4px">${noApi
-      ? '앱스 서버(GAS)가 아직 이 화면을 모릅니다 — 재배포(clasp push + 새 버전 배포) 뒤에 뜹니다. 그때까지는 Pickle 미니앱 「아마존 US 1·2·3차 카테고리」를 쓰세요.'
+      ? '앱스 서버(GAS)가 아직 이 화면을 모릅니다 — 재배포(clasp push + 새 버전 배포) 뒤에 뜹니다. 그때까지는 Pickle 미니앱 「소싱처 카테고리 체크리스트」를 쓰세요.'
       : '정적 사본도 읽지 못했습니다 — 새로고침한 뒤 다시 시도해 주세요.'}</div>
     <button class="btn" style="margin-top:8px" onclick="amzReload_()">↻ 다시 받기</button></div>`;
+}
+
+function amzMallChipsHtml_() {
+  const a = amzState_();
+  return amzMalls_().map(m => {
+    const n = amzCountMall_(m.id);
+    const empty = !(m.counts && m.counts.nodes);
+    return `<button type="button" class="amz-mall ${a.mall === m.id ? 'on' : ''}${empty ? ' empty' : ''}"
+      onclick="amzMall('${esc(m.id)}')" title="${esc(m.title || m.id)}">
+      <span class="rg">${esc(m.region || '')}</span>${esc(m.short || m.id)}${n ? `<span class="n">${n}</span>` : ''}</button>`;
+  }).join('');
 }
 
 function amzTopHtml_() {
@@ -6810,14 +6923,15 @@ function amzTopHtml_() {
   const n = Object.keys(a.pick).length;
   return `<div class="row" style="gap:6px;align-items:center;flex-wrap:nowrap">
       <input id="amzQ" class="amz-q" type="search" value="${esc(a.q)}"
-        placeholder="한글/영문 검색 — 골프, Golf, 캠핑, 공구, 세차, 목공" oninput="amzSetQ(this.value)">
+        placeholder="한글/원어 검색 — 골프, ゴルフ, Golf, 캠핑, 공구, 세차" oninput="amzSetQ(this.value)">
       <button type="button" id="amzGoBtn" class="btn ${n ? 'primary' : ''}" onclick="amzHandoff()">📋 전달 ${n}</button>
     </div>
+    <div class="amz-malls" id="amzMalls">${amzMallChipsHtml_()}</div>
     <div class="row amz-tools">
       <button type="button" id="amzOnlyBtn" class="btn ${a.only ? 'primary' : ''}" onclick="amzOnly(${a.only ? 'false' : 'true'})">${a.only ? '✓ 선택만 보기' : '선택만 보기'}</button>
       <button type="button" class="btn" onclick="amzPull()">↻ 서버에서</button>
       <button type="button" class="btn" onclick="amzExport()">내보내기</button>
-      <button type="button" class="btn" onclick="amzClearAll()">전체 해제</button>
+      <button type="button" class="btn" onclick="amzClearMall()">이 소싱처 해제</button>
       <span class="muted" style="font-size:11px" id="amzSave">${esc(a.saveState)}</span>
     </div>
     <div class="amz-chips" id="amzChips">${amzChipsHtml_()}</div>`;
@@ -6825,21 +6939,26 @@ function amzTopHtml_() {
 
 function amzChipsHtml_() {
   const a = amzState_();
-  const tree = (a.data && a.data.tree) || [];
-  const total = Object.keys(a.pick).length;
+  const tree = amzTree_();
+  const total = amzCountMall_(a.mall);
   let h = `<button type="button" class="amz-chip ${a.l1 === 'ALL' ? 'on' : ''}" onclick="amzL1('ALL')">전체 ${tree.length}`
     + (total ? `<span class="n">${total}</span>` : '') + `</button>`;
   tree.forEach(l1 => {
     const c = amzCountL1_(l1);
     h += `<button type="button" class="amz-chip ${a.l1 === l1[0] ? 'on' : ''}" onclick="amzL1('${esc(l1[0])}')">`
-      + esc(l1[2] || l1[1]) + (c ? `<span class="n">${c}</span>` : '') + `</button>`;
+      + esc(l1[1] || l1[2]) + (c ? `<span class="n">${c}</span>` : '') + `</button>`;
   });
   return h;
 }
 
 function amzListHtml_() {
   const a = amzState_();
-  const tree = (a.data && a.data.tree) || [];
+  const tree = amzTree_();
+  const mm = amzMallMeta_(a.mall);
+  if (!(mm.counts && mm.counts.nodes)) {
+    return `<div class="sempty"><b>${esc(mm.title || a.mall)} — 카테고리를 아직 모읍니다</b>
+      <span>${esc(mm.note || '수집된 카테고리 트리가 없습니다.')} 다른 소싱처는 그대로 쓸 수 있습니다.</span></div>`;
+  }
   const q = String(a.q || '').trim().toLowerCase();
   let html = '', secs = 0, shown3 = 0, cut = false;
   for (let i = 0; i < tree.length; i++) {
@@ -6855,8 +6974,8 @@ function amzListHtml_() {
       const l2 = kids2[j], kids3 = l2[3] || [];
       const l2Hit = !!q && amzHit_(l2, q);
       const hit3 = q ? kids3.filter(k => amzHit_(k, q)) : kids3;
-      const l2Picked = !!a.pick['l2:' + l2[0]];
-      const picked3 = kids3.filter(k => a.pick['l3:' + k[0]]);
+      const l2Picked = !!a.pick[a.mall + ':l2:' + l2[0]];
+      const picked3 = kids3.filter(k => a.pick[a.mall + ':l3:' + k[0]]);
       if (a.only && !l2Picked && !picked3.length) continue;
       if (q && !l1Hit && !l2Hit && !hit3.length) continue;
       vis++;
@@ -6869,15 +6988,15 @@ function amzListHtml_() {
         else {
           shown3 += items.length;
           l3html = '<div class="amz-l3">' + items.map(k => {
-            const kk = 'l3:' + k[0], on = !!a.pick[kk];
-            return `<label class="amz-pill${on ? ' on' : ''}"><input type="checkbox"${on ? ' checked' : ''} onchange="amzToggle('${esc(kk)}')">${esc(k[2] || k[1])}</label>`;
+            const on = !!a.pick[a.mall + ':l3:' + k[0]];
+            return `<label class="amz-pill${on ? ' on' : ''}"><input type="checkbox"${on ? ' checked' : ''} onchange="amzToggle('l3:${esc(k[0])}')">${esc(k[1] || k[2])}</label>`;
           }).join('') + '</div>';
         }
       }
       const cnt = kids3.length ? (picked3.length ? picked3.length + '/' + kids3.length : String(kids3.length)) : '';
       l2html += `<div class="amz-l2">
-          <input class="amz-box" type="checkbox"${l2Picked ? ' checked' : ''} onchange="amzToggle('l2:${esc(l2[0])}')" aria-label="${esc(l2[1])}">
-          <div class="amz-nm" onclick="amzOpen('l2','${esc(l2[0])}')"><b>${esc(l2[2] || l2[1])}</b>${l2[2] && l2[2] !== l2[1] ? `<span>${esc(l2[1])}</span>` : ''}</div>
+          <input class="amz-box" type="checkbox"${l2Picked ? ' checked' : ''} onchange="amzToggle('l2:${esc(l2[0])}')" aria-label="${esc(l2[2] || l2[1])}">
+          <div class="amz-nm" onclick="amzOpen('l2','${esc(l2[0])}')"><b>${esc(l2[1] || l2[2])}</b>${l2[1] && l2[2] && l2[2] !== l2[1] ? `<span>${esc(l2[2])}</span>` : ''}</div>
           ${cnt ? `<span class="amz-cnt">${esc(cnt)}</span>` : ''}
           ${kids3.length ? `<button type="button" class="amz-ex" onclick="amzOpen('l2','${esc(l2[0])}')">${show3 ? '접기' : '3차 ' + kids3.length}</button>` : ''}
         </div>${l3html}`;
@@ -6886,8 +7005,8 @@ function amzListHtml_() {
     secs++;
     html += `<section class="amz-sec">
         <div class="amz-h">
-          <input class="amz-box" type="checkbox"${a.pick['l1:' + l1[0]] ? ' checked' : ''} onchange="amzToggle('l1:${esc(l1[0])}')" aria-label="${esc(l1[1])}">
-          <div class="amz-nm" onclick="amzOpen('l1','${esc(l1[0])}')"><b>${esc(l1[2] || l1[1])}</b>${l1[2] && l1[2] !== l1[1] ? `<span>${esc(l1[1])}</span>` : ''}</div>
+          <input class="amz-box" type="checkbox"${a.pick[a.mall + ':l1:' + l1[0]] ? ' checked' : ''} onchange="amzToggle('l1:${esc(l1[0])}')" aria-label="${esc(l1[2] || l1[1])}">
+          <div class="amz-nm" onclick="amzOpen('l1','${esc(l1[0])}')"><b>${esc(l1[1] || l1[2])}</b>${l1[1] && l1[2] && l1[2] !== l1[1] ? `<span>${esc(l1[2])}</span>` : ''}</div>
           <span class="amz-cnt">${l1Cnt ? '선택 ' + l1Cnt + ' · ' : ''}2차 ${kids2.length} ${open ? '▾' : '▸'}</span>
         </div>
         ${open && l2html ? `<div class="amz-body">${l2html}</div>` : ''}
@@ -6905,21 +7024,30 @@ function amzPickedHtml_() {
     return `<div class="muted" style="font-size:12px">아직 고른 곳이 없습니다 — 위에서 체크하면 여기에 모입니다.
       고른 곳은 이 브라우저와 앱스 서버에 함께 저장됩니다.</div>`;
   }
+  const groups = {};
+  keys.forEach(k => { const m = amzKeyMall_(k); (groups[m] = groups[m] || []).push(k); });
   const sv = a.server && a.server.at ? ' · 서버 ' + esc(String(a.server.at)) : '';
+  const body = Object.keys(groups).map(mid => {
+    const mm = amzMallMeta_(mid);
+    return `<div style="margin-top:8px"><b style="font-size:12px">${esc(mm.short || mid)}
+      <span class="muted">${groups[mid].length}</span></b>
+      <ul class="amz-pk">${groups[mid].map(k => `<li><span>${esc(a.pick[k])}</span>
+        <button type="button" class="amz-x" onclick="amzToggle('${esc(amzKeyTail_(k))}', '${esc(mid)}')" aria-label="빼기">✕</button></li>`).join('')}</ul></div>`;
+  }).join('');
   return `<div class="amz-pk-h"><b>고른 곳 ${keys.length}</b>
       <span class="muted" style="font-size:11px">${esc(a.saveState || '')}${sv}</span>
       <span style="margin-left:auto;display:flex;gap:6px">
         <button type="button" class="btn primary" onclick="amzHandoff()">📋 전달용 복사</button>
         <button type="button" class="btn" onclick="amzExport()">내보내기</button>
       </span>
-    </div>
-    <ul class="amz-pk">${keys.map(k => `<li><span>${esc(a.pick[k])}</span>
-      <button type="button" class="amz-x" onclick="amzToggle('${esc(k)}')" aria-label="빼기">✕</button></li>`).join('')}</ul>`;
+    </div>${body}`;
 }
 
 /* ── 조작 ─────────────────────────────────────────────────────────────────── */
 function amzPaint_() {
   const a = amzState_();
+  const malls = document.getElementById('amzMalls');
+  if (malls) malls.innerHTML = amzMallChipsHtml_();
   const chips = document.getElementById('amzChips');
   if (chips) chips.innerHTML = amzChipsHtml_();
   const list = document.getElementById('amzList');
@@ -6965,51 +7093,65 @@ function amzOpen(lv, id) {
   const list = document.getElementById('amzList');
   if (list) list.innerHTML = amzListHtml_();
 }
-function amzToggle(key) {
+/** 체크 토글 — key 는 `l1|l2|l3:<id>`. mall 을 주면 그 몰의 키로 다룬다(고른 목록의 ✕). */
+function amzToggle(key, mall) {
   const a = amzState_();
-  if (a.pick[key]) delete a.pick[key];
+  const k = (mall || a.mall) + ':' + String(key);
+  if (a.pick[k]) delete a.pick[k];
   else {
-    const it = amzIndex_()[key];
+    let it = (mall && mall !== a.mall) ? null : amzIndex_()[k];
+    if (!it) {
+      const tree = a.trees[mall || a.mall];
+      if (tree) it = amzIdxFor_(mall || a.mall, tree)[k];
+    }
     if (!it) { toast('그 카테고리를 찾지 못했습니다 — 새로고침해 주세요'); amzPaint_(); return; }
-    a.pick[key] = amzLabel_(it);
+    a.pick[k] = amzLabel_(it);
   }
   amzPickKeep_();
   amzPaint_();
   amzSaveSoon_();
 }
-function amzClearAll() {
+function amzClearMall() {
   const a = amzState_();
-  if (!Object.keys(a.pick).length) { toast('고른 곳이 없습니다'); return; }
-  if (!confirm('고른 ' + Object.keys(a.pick).length + '곳을 모두 해제할까요?')) return;
-  a.pick = {};
+  const p = a.mall + ':';
+  const keys = Object.keys(a.pick).filter(k => k.indexOf(p) === 0);
+  if (!keys.length) { toast('이 소싱처에서 고른 곳이 없습니다'); return; }
+  if (!confirm('이 소싱처에서 고른 ' + keys.length + '곳을 해제할까요?')) return;
+  keys.forEach(k => delete a.pick[k]);
   amzPickKeep_();
   amzPaint_();
   amzSaveSoon_();
 }
 
-/* ── 전달(대박이·피클·버터) — 요약 + JSON 한 번에 ─────────────────────────── */
+/* ── 전달(대박이·피클·버터) — 소싱처별 요약 + JSON 한 번에 ─────────────────── */
 function amzHandoffText_() {
   const a = amzState_();
-  const idx = amzIndex_();
   const keys = Object.keys(a.pick);
   const items = keys.map(k => {
-    const it = idx[k] || { key: k, lv: k.indexOf('l3:') === 0 ? 3 : (k.indexOf('l2:') === 0 ? 2 : 1),
-      id: String(k.split(':')[1] || ''), ko: String(a.pick[k] || ''), en: '',
-      pathKo: String(a.pick[k] || ''), pathEn: '', l1: '', l2: '' };
-    return { key: 'amz:' + k, level: it.lv, amazon_id: it.id, ko: it.ko, en: it.en,
-      path_ko: it.pathKo, path_en: it.pathEn, l1_id: it.l1 || '', l2_id: it.l2 || '' };
+    const mall = amzKeyMall_(k);
+    const tail = amzKeyTail_(k);
+    const lv = tail.indexOf('l3:') === 0 ? 3 : (tail.indexOf('l2:') === 0 ? 2 : 1);
+    const id = tail.split(':')[1] || '';
+    const mm = amzMallMeta_(mall);
+    return { key: 'amz:' + k, mall: mall, mall_ko: mm.title || mall, level: lv,
+      amazon_id: id, source_id: id, ko: String(a.pick[k] || ''), en: '',
+      path_ko: String(a.pick[k] || ''), path_en: '', l1_id: '', l2_id: '' };
   });
   const n = { 1: 0, 2: 0, 3: 0 };
   items.forEach(i => { n[i.level] = (n[i.level] || 0) + 1; });
+  const byMall = {};
+  items.forEach(i => { byMall[i.mall_ko] = (byMall[i.mall_ko] || 0) + 1; });
   const at = amzNow_();
-  const head = `[아마존 US 카테고리 체크리스트 · SOP 115 · ${at}]\n`
+  const head = `[소싱처 카테고리 체크리스트 · SOP 116 · ${at}]\n`
     + `고른 곳 ${items.length}개 — 1차 ${n[1]} · 2차 ${n[2]} · 3차 ${n[3]}\n`
-    + `이 목록으로 소싱 순회 계획(SOP 115)을 세워 주세요. 체크리스트 우선은 회차의 절반까지만입니다.\n`;
-  const lines = items.map((i, k) => `${k + 1}) ${i.path_ko}`
+    + `소싱처: ${Object.keys(byMall).map(k => k + ' ' + byMall[k]).join(' · ')}\n`
+    + `이 목록으로 소싱 순회 계획(SOP 115/116)을 세워 주세요. 체크리스트 우선은 회차의 절반까지만입니다.\n`;
+  const lines = items.map((i, k) => `${k + 1}) [${i.mall_ko}] ${i.path_ko}`
     + (i.path_en && i.path_en !== i.path_ko ? ' / ' + i.path_en : '')
-    + ` — 아마존 ID ${i.amazon_id} · ${i.key}`);
-  const json = { sop: '115', platform: 'amazon_us', at: at, count: items.length,
-    counts: { l1: n[1], l2: n[2], l3: n[3] }, items: items };
+    + ` — ID ${i.source_id} · ${i.key}`);
+  const json = { sop: '116', at: at, count: items.length,
+    counts: { l1: n[1], l2: n[2], l3: n[3] },
+    malls: Object.keys(byMall), items: items };
   return head + '\n' + lines.join('\n') + '\n\nJSON:\n' + JSON.stringify(json, null, 1);
 }
 
@@ -7052,7 +7194,7 @@ function amzExport() {
   const keys = Object.keys(a.pick);
   if (!keys.length) { toast('먼저 카테고리를 골라 주세요'); return; }
   const body = keys.map(k => 'amz:' + k).join('\r\n') + '\r\n';
-  const name = 'amz_카테고리_체크_' + amzNow_().replace(/[-: ]/g, '').slice(0, 12) + '.txt';
+  const name = '소싱처_카테고리_체크_' + amzNow_().replace(/[-: ]/g, '').slice(0, 12) + '.txt';
   const mime = 'text/plain;charset=utf-8';
   try {
     const app = window.SNMApp;
@@ -7404,9 +7546,9 @@ startApp_();
         [지금 업데이트] → 앱이면 `SNMApp.reloadFresh()`(캐시 비우고 다시 로드),
                         브라우저면 캐시를 비트는 주소(`?_v=<지문>`)로 `location.replace`.
    GAS `/exec`(시트 메뉴 모달)로 열린 화면에는 `version.json` 이 없다 — 지문이 빌드 때 바뀌지 않은
-   `b543e39d2349` 그대로이므로 이 감시를 아예 걸지 않는다.
+   `761b96b8bf60` 그대로이므로 이 감시를 아예 걸지 않는다.
    ═══════════════════════════════════════════════════════════════════════════ */
-const SNM_BUILD_ID = 'b543e39d2349';   // ← build_static.py 가 12자리 빌드 지문으로 바꾼다
+const SNM_BUILD_ID = '761b96b8bf60';   // ← build_static.py 가 12자리 빌드 지문으로 바꾼다
 const SNM_UPD = {
   live: /^[0-9a-f]{8,40}$/.test(String(SNM_BUILD_ID)),   // 빌드된 정적 화면일 때만 감시한다
   busy: false, lastTry: 0, found: '', builtAt: '', later: '',
@@ -7605,8 +7747,8 @@ const PANELS_FALLBACK = [
   { n: 1, key: 'sourcing', label: '소싱·등록', short: '소싱', icon: '🛒', tagline: '무엇을 팔까 — 골라서 올린다', screens: [
     { key: 'market', label: '시장 신호', tab: 'home', badge: '',
       note: '지금은 마켓분석(현황) 화면을 그대로 보여 줍니다.' },
-    { key: 'categories', label: '아마존 카테고리', tab: 'amzcat', badge: '',
-      note: '아마존 US 1·2·3차 39·537·6,981 — 고른 곳은 「📋 전달」로 요약+JSON 복사해 대박이·피클·버터에게 넘깁니다.' },
+    { key: 'categories', label: '소싱처 카테고리', tab: 'amzcat', badge: '',
+      note: '아마존 US·JP·DE·UK·AU, 라쿠텐, 야후, 월마트, 이베이, 네이버쇼핑의 1·2·3차 — 소싱처별로 고르고 「📋 전달」로 요약+JSON 복사해 대박이·피클·버터에게 넘깁니다.' },
     { key: 'register', label: '등록', tab: 'new', badge: '', note: '' },
     { key: 'restock', label: '재입고', tab: 'restock', badge: 'restock', note: '' },
     { key: 'templates', label: '등록 기준', tab: 's1', badge: '',
