@@ -7868,10 +7868,11 @@ function pTodoHtml_() {
   if (!d && st.err) return pEmpty_('오늘 할 일을 읽지 못했습니다', st.err, '<button class="btn" onclick="pReload(\'todo\')">다시 시도</button>');
   const c = (d && d.counts) || null;
   const n = k => (c && (k in c)) ? Number(c[k]) : null;
-  const cnt = k => (n(k) === null) ? '—' : (n(k) ? n(k) + '건' : '없음');
+  const cnt = k => (n(k) === null) ? (st.busy || !d ? '…' : '—') : (n(k) ? n(k) + '건' : '없음');
   const sg = st.guard || null;
   const sgLabel = sg ? (PANEL_STOCK_STATE[sg.state] || sg.state || '미검증') : '—';
   const sgCls = sg ? (sg.state === 'ok' ? '' : (sg.state === 'error' ? 'bad' : 'warn')) : '';
+  const sgSub = sg && sg.headline ? String(sg.headline).split(' · ')[0].slice(0, 30) : '돌았는지·멈췄는지';
   const cc = (S.home && S.home.analysis && S.home.analysis.costCheck) || null;
   const cost = cc ? (Number(cc.missing || 0) + Number(cc.zero || 0) + Number(cc.formulaZero || 0) + Number(cc.invalid || 0)) : null;
   const claims = (() => { try { return Number(badgeNum_('claims') || 0) || 0; } catch (e) { return 0; } })();
@@ -7884,7 +7885,7 @@ function pTodoHtml_() {
     + ptile_('', '정산·마감', cnt(5), '', '입금 확인·마감', "pGo(4,'settle')")
     + ptile_(claims ? 'warn' : '', '클레임·문의', claims, '건', '취소·반품·교환', "pGo(3,'claims')")
     + ptile_(alerts ? 'warn' : '', '경보', alerts, '건', '긴급·경고·주의', "pGo(2,'alerts')")
-    + ptile_(sgCls, '재고 감시', sgLabel, '', sg && sg.headline ? sg.headline : '돌았는지·멈췄는지', "pGo(2,'stock')")
+    + ptile_(sgCls, '재고 감시', sgLabel, '', sgSub, "pGo(2,'stock')")
     + ptile_(cost ? 'warn' : '', '매입가 미입력', cost === null ? '—' : cost, '건', '원가 칸이 빈 주문', "pGo(4,'cost')")
     + ptile_('', '세금·신고자료', '열기', '', '부가세·종소세 CSV', "pGo(4,'tax')")
     + `</div>`;
@@ -7928,7 +7929,8 @@ function pStockHtml_() {
         <span class="badge ${g.state === 'ok' ? 't-ok' : (g.state === 'error' ? 't-stop' : 't-warn')}">${esc(PANEL_STOCK_STATE[g.state] || g.state || '미검증')}</span>
         <span class="muted">${esc(g.at || '')} 기준 · ${g.source === 'live' ? '지금 계산' : '최근 계산'}</span></h2>
       <div style="font-size:13px;font-weight:700">${esc(g.headline || '')}</div>
-      ${(g.reasons || []).length ? `<div class="muted" style="margin-top:6px;line-height:1.6">${g.reasons.map(r => '· ' + esc(r)).join('<br>')}</div>` : ''}
+      ${(g.reasons || []).filter(r => String(r) !== String(g.headline || '')).length
+        ? `<div class="muted" style="margin-top:6px;line-height:1.6">${g.reasons.filter(r => String(r) !== String(g.headline || '')).map(r => '· ' + esc(r)).join('<br>')}</div>` : ''}
       <div class="kv" style="margin-top:8px"><span>마지막 실행</span><b>${esc(run.at || '기록 없음')}${run.runner ? ' · ' + esc(run.runner) : ''}${run.ageHours !== null && run.ageHours !== undefined ? ' (' + esc(pHours_(run.ageHours)) + ' 전)' : ''}</b></div>
       <div class="kv"><span>이번 실행에서 본 것</span><b>${Object.keys(cnts).length ? Object.keys(cnts).map(k => esc(k) + ' ' + Number(cnts[k] || 0)).join(' · ') : '—'}</b></div>
       <div class="kv"><span>감시 트리거</span><b>${watch.installed ? Number(watch.everyHours) || 1 : 0}시간마다 자동${watch.installed ? '' : ' · 미설치'}${g.nextDue ? ' · 다음 ' + esc(g.nextDue) : ''}</b></div>
@@ -8012,7 +8014,7 @@ async function pStockDecide_(id, decision) {
 
 /* ── 2-5 마켓 상품 조회 (P2-1 승격) — 11번가 DB 상품을 읽기 전용으로 ──────── */
 function pCatHtml_() {
-  const st = pD_('cat');
+  const st = pD_('catalog');
   const d = st.data;
   const trail = st.trail || [null];
   const idx = Number(st.index || 0);
@@ -8041,7 +8043,7 @@ function pCatHtml_() {
   return html;
 }
 function pCatLoad(index) {
-  const st = pD_('cat');
+  const st = pD_('catalog');
   if (st.busy) return;
   const trail = (st.trail || [null]).slice();
   const i = Number(index) || 0;
@@ -8074,7 +8076,7 @@ function pCatLoad(index) {
         : '등록된 11번가 상품이 없습니다.';
     })
     .catch(e => { if (Number(st.gen) === gen) { st.err = ns11Text_(e && e.code) || ((e && e.message) || String(e)); st.data = null; } })
-    .then(() => { if (Number(st.gen) !== gen) return; st.busy = false; pRepaint_('cat'); });
+    .then(() => { if (Number(st.gen) !== gen) return; st.busy = false; pRepaint_('catalog'); });
 }
 
 /* ── 4-1 정산·마감 · 4-3 세금·4-4 분석 (P2-2 — ⑤ 알약 해제) ─────────────── */
@@ -8139,10 +8141,14 @@ function pDiagHtml_() {
 const PANEL_DED = {
   todo: { load: () => {
     pLoad_('todo', async st => {
-      st.stage = await call('apiStage', { stage: 3, entity: '', limit: 12 });
+      // 단계 건수와 재고감시 스냅숏을 **동시에** — 느린 호출이 서로를 기다리지 않게.
+      const [stage, guard] = await Promise.all([
+        call('apiStage', { stage: 3, entity: '', limit: 12 }),
+        call('apiStockGuardStatus', {}).catch(() => null)
+      ]);
+      st.stage = stage;
+      st.guard = guard || st.guard || null;
       if (st.stage && st.stage.counts) S.stageCounts = st.stage.counts;   // 정산 배지도 같은 숫자를 쓴다
-      // 재고감시 상태는 뒤에서 따로(가벼운 스냅숏) — 없어도 화면은 선다
-      try { st.guard = await call('apiStockGuardStatus', {}); } catch (e) { st.guard = st.guard || null; }
     });
   }, html: pTodoHtml_ },
   now: { html: pNowHtml_ },
