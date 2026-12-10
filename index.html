@@ -6639,7 +6639,7 @@ function amzPickMigrate_(o) {
   const out = {};
   Object.keys(o || {}).forEach(k => {
     const kk = String(k).replace(/^amz:/, '');
-    const ok = /^[a-z0-9_]+:(l1:[A-Za-z0-9_-]+|l2:[0-9]+|l3:[0-9]+)$/i.test(kk);
+    const ok = /^[a-z0-9_]+:(l1:[A-Za-z0-9_-]+|l2:[A-Za-z0-9_-]+|l3:[A-Za-z0-9_-]+)$/i.test(kk);
     out[ok ? kk : ('amazon_us:' + kk)] = o[k];
   });
   return out;
@@ -7560,9 +7560,9 @@ startApp_();
         [지금 업데이트] → 앱이면 `SNMApp.reloadFresh()`(캐시 비우고 다시 로드),
                         브라우저면 캐시를 비트는 주소(`?_v=<지문>`)로 `location.replace`.
    GAS `/exec`(시트 메뉴 모달)로 열린 화면에는 `version.json` 이 없다 — 지문이 빌드 때 바뀌지 않은
-   `fe9dbb197935` 그대로이므로 이 감시를 아예 걸지 않는다.
+   `100da94995fb` 그대로이므로 이 감시를 아예 걸지 않는다.
    ═══════════════════════════════════════════════════════════════════════════ */
-const SNM_BUILD_ID = 'fe9dbb197935';   // ← build_static.py 가 12자리 빌드 지문으로 바꾼다
+const SNM_BUILD_ID = '100da94995fb';   // ← build_static.py 가 12자리 빌드 지문으로 바꾼다
 const SNM_UPD = {
   live: /^[0-9a-f]{8,40}$/.test(String(SNM_BUILD_ID)),   // 빌드된 정적 화면일 때만 감시한다
   busy: false, lastTry: 0, found: '', builtAt: '', later: '',
