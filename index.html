@@ -5261,6 +5261,14 @@ function scrCard() {
       <div class="kv"><span>세무소명 매출</span><b>${won(c['세무소명 매출(수수료)'])}</b></div>
       <div class="kv"><span>예상 부가세</span><b>${won(c['예상부가세(간이 1.5%)'])}</b></div>
       <div class="kv"><span>세후 순마진</span><b>${won(c['세후순마진'])} (${esc(c['세후마진율(%)'] || '—')})</b></div>
+      ${(() => {
+        const sdd = sddPlan_(m.sale, { market: sddMarketKey_(c['마켓']), key: sddKeyOf_(c, c['상품명']) });
+        return sdd.verdict === 'PASS'
+          ? `<div class="kv"><span>할인 전 가격(정가)</span><b>${sddMoney_(sdd.list)}</b></div>
+             <div class="kv"><span>즉시할인</span><b>${sddMoney_(sdd.amount)} (${Number(sdd.rateShown).toFixed(2)}%)</b></div>
+             <div class="kv"><span>표시 할인 근거</span><b style="font-weight:500">SOP 118 · 스마트스토어 전용</b></div>`
+          : '';
+      })()}
     </div>
   </div>
 
@@ -5598,14 +5606,14 @@ function scrNew() {
           <option value="에스엔엠글로벌">에스엔엠글로벌 (루메픽)</option>
           <option value="후쿠오카후야">후쿠오카후야</option>
         </select></div>
-      <div><label class="f">마켓</label><select id="f-market">${markets.map(m =>
+      <div><label class="f">마켓</label><select id="f-market" onchange="sddPreview_()">${markets.map(m =>
         `<option value="${esc(m.name)}">${esc(m.name)} · ${esc(m.fee)}</option>`).join('')}</select></div>
       <div><label class="f">판매상태</label><select id="f-status">
         <option value="작성중">작성중 (권장)</option><option value="승인대기">승인대기</option>
         <option value="판매중">판매중</option></select></div>
     </div>
     <div style="margin-top:10px"><label class="f">상품명</label>
-      <input type="text" id="f-name" placeholder="예: 미즈노 웨이브 리볼트 3 J1GC2314"></div>
+      <input type="text" id="f-name" placeholder="예: 미즈노 웨이브 리볼트 3 J1GC2314" oninput="sddPreview_()"></div>
     <div class="grid2" style="margin-top:10px">
       <div><label class="f">판매 URL</label><input type="text" id="f-saleUrl" placeholder="https://…"></div>
       <div><label class="f">소싱 URL (여러 개는 ; 로 구분)</label><input type="text" id="f-sourceUrl" placeholder="https://…"></div>
@@ -5618,7 +5626,7 @@ function scrNew() {
     <div class="grid3" style="margin-top:10px">
       <div><label class="f">현지매입가</label><input type="number" id="f-localCost" placeholder="181585"></div>
       <div><label class="f">예상 국제배송비(원)</label><input type="number" id="f-ship" placeholder="9000"></div>
-      <div><label class="f">판매가(원)</label><input type="number" id="f-salePrice" placeholder="259000"></div>
+      <div><label class="f">판매가(원)</label><input type="number" id="f-salePrice" placeholder="259000" oninput="sddPreview_()"></div>
     </div>
     <div class="grid3" style="margin-top:10px">
       <div><label class="f">카테고리</label><input type="text" id="f-category"></div>
@@ -5627,6 +5635,22 @@ function scrNew() {
     </div>
     <div style="margin-top:10px"><label class="f">메모</label>
       <textarea id="f-memo" rows="2" placeholder="근거·확인일·특이사항"></textarea></div>
+  </div>
+
+  <div class="card" id="sdd-card" style="margin-top:12px">
+    <h2>🔻 할인 전 가격(정가) 역산 <span class="muted">SOP 118 · 스마트스토어 전용</span></h2>
+    <div class="muted" style="font-size:12px;line-height:1.7">스마트스토어는 수수료가 <b>할인 후 결제액</b>에 붙는다 —
+      실판매가(총원가+목표마진)는 그대로 두고 정가만 5~30% 위로 세워 「할인 중」으로 보이게 한다.
+      <b>마진은 1원도 변하지 않는다.</b> 11번가·ESM+ 는 할인 전 금액에 수수료가 붙고 쿠팡은 아이템위너 경쟁이라
+      <b>이 장식을 쓰지 않는다.</b></div>
+    <div class="grid2" style="margin-top:10px">
+      <div><label class="f">상품 키 (SKU·품번·모델, 비우면 상품명)</label>
+        <input type="text" id="f-sddKey" placeholder="SKU-001" oninput="sddPreview_()"></div>
+      <div><label class="f">할인율 5~30% <span class="muted" id="sdd-rate-txt">자동(상품 키 해시)</span></label>
+        <input type="range" id="f-sddRate" min="5" max="30" step="1" value="12" oninput="sddPreview_(true)">
+        <button class="btn" type="button" style="margin-top:6px" onclick="sddAutoRate_()">🎲 키로 자동</button></div>
+    </div>
+    <div id="sdd-out" style="margin-top:10px">${sddIntroHtml_()}</div>
   </div>
 
   <div class="card" style="margin-top:12px">
@@ -7560,9 +7584,9 @@ startApp_();
         [지금 업데이트] → 앱이면 `SNMApp.reloadFresh()`(캐시 비우고 다시 로드),
                         브라우저면 캐시를 비트는 주소(`?_v=<지문>`)로 `location.replace`.
    GAS `/exec`(시트 메뉴 모달)로 열린 화면에는 `version.json` 이 없다 — 지문이 빌드 때 바뀌지 않은
-   `5f4042219fb4` 그대로이므로 이 감시를 아예 걸지 않는다.
+   `a6f3d533e4a6` 그대로이므로 이 감시를 아예 걸지 않는다.
    ═══════════════════════════════════════════════════════════════════════════ */
-const SNM_BUILD_ID = '5f4042219fb4';   // ← build_static.py 가 12자리 빌드 지문으로 바꾼다
+const SNM_BUILD_ID = 'a6f3d533e4a6';   // ← build_static.py 가 12자리 빌드 지문으로 바꾼다
 const SNM_UPD = {
   live: /^[0-9a-f]{8,40}$/.test(String(SNM_BUILD_ID)),   // 빌드된 정적 화면일 때만 감시한다
   busy: false, lastTry: 0, found: '', builtAt: '', later: '',
@@ -7744,6 +7768,343 @@ try {
     · 판정·임계값을 만들지 않는다. 개인정보를 주소에 넣지 않는다(상품번호·행번호만).
     · 화면이 부르는 API 는 한 문(call)으로만 — apiPanels 1개(읽기 전용)를 더한다.
    ═══════════════════════════════════════════════════════════════════════════ */
+
+// <display-discount>
+/* 정본: src/nextseller/pricing/display_discount.py · seeds/listing_rules.toml [display_discount] ·
+   SOP 118 docs/sop/smartstore-display-discount.md. 아래 순수 함수는 검증 러너
+   gas/webapp/tests/run_display_discount_tests.py 가 파이썬 정본(`plan_for_price`)과 같은 값을 내는지 대조한다. */
+/* SOP 118 — 스마트스토어 할인 전 가격(정가) 표시 · 5~30% 랜덤 할인율 역산.
+   정본은 `src/nextseller/pricing/display_discount.py` + `seeds/listing_rules.toml [display_discount]`.
+   여기 구현은 그 계산을 화면에서 그대로 다시 하는 것이고, 같은 키 = 같은 할인율이 되도록
+   할인율 선택도 **blake2s(key, digest_size=8)** 로 맞춘다(BLAKE2s 는 이 블록 안에 들어 있다).
+   실판매가(총원가+목표마진)는 건드리지 않고 **할인 전 가격만** 100원 올림으로 역산한다 —
+   스마트스토어는 수수료가 할인 후 결제액에 붙으므로 마진이 1원도 변하지 않는다.
+   11번가·ESM+ 는 할인 전 금액에 수수료가 붙어 이 장식이 곧 손실이고, 쿠팡은 아이템위너 경쟁이다. */
+var SDD_MIN = 5, SDD_MAX = 30, SDD_UNIT = 100;
+var SDD_EPS = 1e-9;
+var SDD_SMARTSTORE = '스마트스토어';
+
+/** 마켓 이름(시트 원문) → 규칙 판정 키. 판정 창 밖이면 NOT_APPLICABLE 이다. */
+function sddMarketKey_(name) {
+  var s = String(name || '');
+  if (s.indexOf('스마트스토어') >= 0 || s === '스스') return 'smartstore';
+  if (s.indexOf('11번가') >= 0) return '11st';
+  if (s.toUpperCase().indexOf('ESM') >= 0 || s.indexOf('지마켓') >= 0 || s.indexOf('옥션') >= 0) return 'esm';
+  if (s.indexOf('쿠팡') >= 0) return 'coupang';
+  return 'other';
+}
+
+/** UTF-8 바이트 — 파이썬 `key.encode('utf-8')` 과 같은 값(서로게이트 쌍 포함). */
+function sddUtf8_(text) {
+  var out = [], i, c, cp, s = String(text === null || text === undefined ? '' : text);
+  for (i = 0; i < s.length; i++) {
+    c = s.charCodeAt(i);
+    if (c < 0x80) out.push(c);
+    else if (c < 0x800) out.push(0xC0 | (c >> 6), 0x80 | (c & 63));
+    else if (c >= 0xD800 && c <= 0xDBFF && i + 1 < s.length) {
+      cp = 0x10000 + ((c - 0xD800) << 10) + (s.charCodeAt(++i) - 0xDC00);
+      out.push(0xF0 | (cp >> 18), 0x80 | ((cp >> 12) & 63), 0x80 | ((cp >> 6) & 63), 0x80 | (cp & 63));
+    } else out.push(0xE0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+  }
+  return out;
+}
+
+/** BLAKE2s 압축 — 32비트 워드 16개 블록 하나를 흡수한다. */
+function sddB2sCompress_(h, block, counter, last) {
+  var IV = [0x6A09E667, 0xBB67AE85, 0x3C6EF372, 0xA54FF53A,
+            0x510E527F, 0x9B05688C, 0x1F83D9AB, 0x5BE0CD19];
+  var SIGMA = [
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+    [14, 10, 4, 8, 9, 15, 13, 6, 1, 12, 0, 2, 11, 7, 5, 3],
+    [11, 8, 12, 0, 5, 2, 15, 13, 10, 14, 3, 6, 7, 1, 9, 4],
+    [7, 9, 3, 1, 13, 12, 11, 14, 2, 6, 5, 10, 4, 0, 15, 8],
+    [9, 0, 5, 7, 2, 4, 10, 15, 14, 1, 11, 12, 6, 8, 3, 13],
+    [2, 12, 6, 10, 0, 11, 8, 3, 4, 13, 7, 5, 15, 14, 1, 9],
+    [12, 5, 1, 15, 14, 13, 4, 10, 0, 7, 6, 3, 9, 2, 8, 11],
+    [13, 11, 7, 14, 12, 1, 3, 9, 5, 0, 15, 4, 8, 6, 2, 10],
+    [6, 15, 14, 9, 11, 3, 0, 8, 12, 2, 13, 7, 1, 4, 10, 5],
+    [10, 2, 8, 4, 7, 6, 1, 5, 15, 11, 9, 14, 3, 12, 13, 0]];
+  var m = [], v = [], i, r;
+  for (i = 0; i < 16; i++) {
+    m.push((block[i * 4] | (block[i * 4 + 1] << 8) | (block[i * 4 + 2] << 16) | (block[i * 4 + 3] << 24)) >>> 0);
+  }
+  for (i = 0; i < 8; i++) { v.push(h[i] >>> 0); }
+  for (i = 0; i < 8; i++) { v.push(IV[i]); }
+  v[12] = (v[12] ^ (counter % 4294967296)) >>> 0;
+  v[13] = (v[13] ^ Math.floor(counter / 4294967296)) >>> 0;
+  if (last) v[14] = (v[14] ^ 0xFFFFFFFF) >>> 0;
+  function rotr(x, n) { return ((x >>> n) | (x << (32 - n))) >>> 0; }
+  function G(a, b, c, d, x, y) {
+    v[a] = (v[a] + v[b] + x) >>> 0; v[d] = rotr((v[d] ^ v[a]) >>> 0, 16);
+    v[c] = (v[c] + v[d]) >>> 0;     v[b] = rotr((v[b] ^ v[c]) >>> 0, 12);
+    v[a] = (v[a] + v[b] + y) >>> 0; v[d] = rotr((v[d] ^ v[a]) >>> 0, 8);
+    v[c] = (v[c] + v[d]) >>> 0;     v[b] = rotr((v[b] ^ v[c]) >>> 0, 7);
+  }
+  for (r = 0; r < 10; r++) {
+    var s = SIGMA[r];
+    G(0, 4, 8, 12, m[s[0]], m[s[1]]);
+    G(1, 5, 9, 13, m[s[2]], m[s[3]]);
+    G(2, 6, 10, 14, m[s[4]], m[s[5]]);
+    G(3, 7, 11, 15, m[s[6]], m[s[7]]);
+    G(0, 5, 10, 15, m[s[8]], m[s[9]]);
+    G(1, 6, 11, 12, m[s[10]], m[s[11]]);
+    G(2, 7, 8, 13, m[s[12]], m[s[13]]);
+    G(3, 4, 9, 14, m[s[14]], m[s[15]]);
+  }
+  for (i = 0; i < 8; i++) { h[i] = (h[i] ^ v[i] ^ v[i + 8]) >>> 0; }
+}
+
+/** BLAKE2s(키 없음, 무키 모드) → 앞 `outLen` 바이트. 파이썬 `hashlib.blake2s(b, digest_size=n)`. */
+function sddB2s_(bytes, outLen) {
+  var IV = [0x6A09E667, 0xBB67AE85, 0x3C6EF372, 0xA54FF53A,
+            0x510E527F, 0x9B05688C, 0x1F83D9AB, 0x5BE0CD19];
+  var n = outLen || 32;
+  var h = IV.slice(0);
+  h[0] = (h[0] ^ 0x01010000 ^ n) >>> 0;      // 팬아웃 1 · 깊이 1 · 키 없음 · digest 길이
+  var off = 0, counter = 0, i, tail;
+  while (bytes.length - off > 64) {
+    counter += 64;
+    sddB2sCompress_(h, bytes.slice(off, off + 64), counter, false);
+    off += 64;
+  }
+  tail = [];
+  for (i = 0; i < 64; i++) tail.push(off + i < bytes.length ? bytes[off + i] : 0);
+  counter += bytes.length - off;
+  sddB2sCompress_(h, tail, counter, true);
+  var out = [];
+  for (i = 0; i < n; i++) out.push((h[i >> 2] >>> (8 * (i & 3))) & 0xFF);
+  return out;
+}
+
+/** 상품 키 → 후보 목록 안의 자리. 파이썬 `int.from_bytes(blake2s(key, digest_size=8).digest(), 'big') % size`.
+   8바이트는 2^53 을 넘어 JS 숫자로는 한 번에 못 다루므로 **바이트를 하나씩 mod** 로 접는다. */
+function sddPickIndex_(key, size) {
+  var digest = sddB2s_(sddUtf8_(key || 'empty'), 8);
+  var n = 0, i;
+  for (i = 0; i < digest.length; i++) n = (n * 256 + digest[i]) % size;
+  return n;
+}
+
+/** 상품 키 — SKU·품번·모델명 순서, 없으면 주어진 문장(상품명). */
+function sddKeyOf_(payload, fallback) {
+  var p = payload || {}, fields = ['sku', 'code', 'product_code', 'model', 'model_no', '품번', '상품코드'], i, v;
+  for (i = 0; i < fields.length; i++) {
+    v = String(p[fields[i]] === null || p[fields[i]] === undefined ? '' : p[fields[i]]).trim();
+    if (v) return v;
+  }
+  return String(fallback === null || fallback === undefined ? '' : fallback).trim();
+}
+
+/** 100원 올림 — 반올림이 마진을 먹지 않게 항상 올린다. */
+function sddCeilUnit_(value, unit) {
+  var u = unit || SDD_UNIT;
+  return Math.ceil(value / u) * u;
+}
+
+/** 목표 실판매가 + 할인율 → 할인 전 가격(100원 올림). */
+function sddRealisticList_(actual, rate, unit) {
+  var r = Number(rate), u = unit || SDD_UNIT;
+  if (!(r > 0 && r < 100)) return null;
+  return sddCeilUnit_(Number(actual) / (1 - r / 100), u);
+}
+
+/** 표시 할인율(금액÷정가)이 5~30% 안에 떨어지는 정수 할인율 목록. */
+function sddFeasibleRates_(actual) {
+  var target = Number(actual), out = [], rate, list, shown;
+  if (!(target > 0)) return out;
+  for (rate = SDD_MIN; rate <= SDD_MAX; rate++) {
+    list = sddRealisticList_(target, rate);
+    if (list === null || list <= target) continue;
+    shown = (list - target) / list * 100;
+    if (shown >= SDD_MIN - SDD_EPS && shown <= SDD_MAX + SDD_EPS) out.push(rate);
+  }
+  return out;
+}
+
+/** (고른 할인율, 후보 목록). `rate` 를 주면 그 값을 그대로 쓴다. */
+function sddDiscountFor_(actual, key, rate) {
+  var rates = sddFeasibleRates_(actual);
+  if (rate !== null && rate !== undefined && rate !== '') return { rate: Math.round(Number(rate)), rates: rates };
+  if (!rates.length) return { rate: null, rates: rates };
+  return { rate: rates[sddPickIndex_(key || 'empty', rates.length)], rates: rates };
+}
+
+function sddNeedPrice_() {          // 할인 표시가 성립하는 최소 실판매가(100원 단위에서 300원)
+  var probe = 1;
+  while (probe <= 10000) {
+    if (sddFeasibleRates_(probe * SDD_UNIT).length) return probe * SDD_UNIT;
+    probe++;
+  }
+  return 0;
+}
+
+/** 실판매가 → 정가·표시 할인율 한 벌. 판정은 파이썬 `plan_for_price` 와 같은 4값이다. */
+function sddPlan_(actual, opts) {
+  var o = opts || {};
+  var market = o.market === undefined ? 'smartstore' : o.market;
+  var key = String(o.key || '');
+  var rate = (o.rate === null || o.rate === undefined || o.rate === '') ? null : Math.round(Number(o.rate));
+  var plan = {
+    verdict: 'UNVERIFIED', market: market, key: key, actual: null, list: null,
+    rateInt: null, rateShown: null, amount: null, candidates: [], reasons: [],
+    cost: o.cost === null || o.cost === undefined || o.cost === '' ? null : Number(o.cost)
+  };
+  if (market !== 'smartstore') {
+    plan.verdict = 'NOT_APPLICABLE';
+    if (market === '11st' || market === 'esm') {
+      plan.reasons.push('할인 전 주문금액에 수수료가 붙는 마켓이다 — 할인율을 올리면 실효수수료가 요율÷(1−할인율)로 뛰어 마진이 먼저 사라진다(SOP 54·118)');
+    } else if (market === 'coupang') {
+      plan.reasons.push('쿠팡은 아이템위너 가격 경쟁이 판가를 정한다 — 표시 할인을 쓰지 않는다(SOP 59·118)');
+    } else {
+      plan.reasons.push('표시 할인 관행·수수료 기준을 확인하지 않은 마켓이다(미확인 — 쓰지 않는다)');
+    }
+    return plan;
+  }
+  var target = Number(actual);
+  if (!(target > 0)) {
+    plan.reasons.push('실판매가 미확인 — 할인 전 가격을 세우지 않는다(0원은 가격이 아니다)');
+    return plan;
+  }
+  target = Math.round(target);
+  plan.actual = target;
+  var got = sddDiscountFor_(target, key, rate);
+  plan.candidates = got.rates;
+  if (got.rate === null) {
+    plan.reasons.push('실판매가 ' + sddMoney_(target) + '에서는 5~30% 표시 할인율이 100원 단위에서 성립하지 않는다'
+      + ' — 표시 할인은 실판매가 ' + sddMoney_(sddNeedPrice_()) + ' 이상부터 가능하다(마진을 깎아 맞추지 않는다)');
+    return plan;
+  }
+  plan.rateInt = got.rate;
+  if (got.rate < SDD_MIN || got.rate > SDD_MAX) {
+    plan.verdict = 'BLOCK';
+    plan.reasons.push('지정 할인율 ' + got.rate + '% 가 정책 창 5~30% 밖이다 — 표시 할인은 이 창 안에서만 쓴다');
+    var off = sddRealisticList_(target, got.rate);      // 창 밖 값은 참고로만(0·100 은 만들지 않는다)
+    if (off !== null) { plan.list = off; plan.amount = off - target; plan.rateShown = (off - target) / off * 100; }
+    return plan;
+  }
+  var list = sddRealisticList_(target, got.rate);
+  var shown = (list - target) / list * 100;
+  plan.list = list;
+  plan.rateShown = shown;
+  plan.amount = list - target;
+  plan.verdict = 'PASS';
+  plan.reasons.push('실판매가 ' + sddMoney_(target) + '은 그대로 두고(마진 불변) 할인 전 가격 ' + sddMoney_(list)
+    + ' · 표시 할인율 ' + shown.toFixed(2) + '%(' + got.rate + '% 후보에서 뽑음)');
+  plan.reasons.push('정률로 계산돼 소수점을 버려도 ' + sddMoney_(Math.floor(list * (100 - got.rate) / 100)) + ' ≥ 실판매가다');
+  if (plan.cost !== null && plan.cost >= 0) {
+    var fee = 0.0663;                                  // 스마트스토어 실효수수료(정산 2건 실측)
+    var margin = (target * (1 - fee) - plan.cost) / target;
+    plan.marginAtActual = margin;
+    plan.reasons.push('실판매가 기준 마진 ' + (margin * 100).toFixed(2) + '%(실효수수료 ' + (fee * 100).toFixed(2) + '%)');
+  }
+  return plan;
+}
+
+/* 입력 전 안내 — 빈 판매가를 경고처럼 보이지 않게(카드가 처음 그려질 때). */
+function sddIntroHtml_() {
+  return '<div class="muted" style="font-size:12px">판매가(원)를 입력하면 그 가격은 <b>그대로 두고</b>'
+    + ' 할인 전 가격·즉시할인액·표시 할인율을 계산합니다. 스마트스토어 상품일 때만 계산하고,'
+    + ' 다른 마켓은 대상이 아니라고 알려 줍니다.</div>';
+}
+
+/** 원 단위 표기 — 화면·복사 문구가 같은 숫자를 쓰게 한 곳에서 만든다. */
+function sddMoney_(n) {
+  if (n === null || n === undefined || n === '') return '—';
+  var v = Math.round(Number(n));
+  if (!isFinite(v)) return '—';
+  return String(v).replace(/(\d)(?=(\d{3})+(?!\d))/g, '$1,') + '원';
+}
+
+/** 계산 결과 카드 본문(HTML) — DOM 을 쓰지 않는다(검증이 이 함수만 부른다). */
+function sddBodyHtml_(plan, opts) {
+  var o = opts || {};
+  var p = plan || {};
+  var head = '';
+  if (p.verdict === 'NOT_APPLICABLE') {
+    return '<div class="card" style="border-color:#fecaca"><b>이 마켓은 대상이 아닙니다 — 스마트스토어 전용(SOP 118)</b>'
+      + '<div class="muted" style="margin-top:6px;font-size:12px">' + esc(p.reasons[0] || '') + '</div></div>';
+  }
+  if (p.verdict !== 'PASS') {
+    return '<div class="card" style="border-color:#fde68a"><b>⚠️ ' + esc(p.verdict === 'BLOCK' ? '창 밖 할인율 — 쓰지 않습니다' : '계산할 수 없습니다') + '</b>'
+      + '<div class="muted" style="margin-top:6px;font-size:12px">' + esc((p.reasons || []).join(' ')) + '</div></div>';
+  }
+  var rateList = (p.candidates || []).join(', ');
+  head = '<table class="rcard" style="font-size:12.5px"><tbody>'
+    + '<tr><td>실판매가 <span class="muted">(불변)</span></td><td class="n"><b>' + esc(sddMoney_(p.actual)) + '</b></td></tr>'
+    + '<tr><td>할인 전 가격 (정가)</td><td class="n"><b>' + esc(sddMoney_(p.list)) + '</b></td></tr>'
+    + '<tr><td>즉시할인액</td><td class="n">' + esc(sddMoney_(p.amount)) + '</td></tr>'
+    + '<tr><td>표시 할인율</td><td class="n"><b>' + Number(p.rateShown).toFixed(2) + '%</b> <span class="muted">(' + p.rateInt + '% 후보)</span></td></tr>'
+    + (p.marginAtActual === undefined || p.marginAtActual === null ? ''
+      : '<tr><td>실판매가 기준 마진</td><td class="n">' + (p.marginAtActual * 100).toFixed(2) + '%</td></tr>')
+    + '</tbody></table>'
+    + '<div class="muted" style="margin-top:8px;font-size:11.5px">후보 할인율 ' + (p.candidates || []).length + '개(' + esc(rateList) + ') · 같은 상품은 같은 할인율 · 정가는 100원 올림이라 표시 할인율이 고른 정수와 살짝 다르다.</div>'
+    + '<div style="margin-top:8px"><button class="btn" type="button" onclick="sddCopy_()">📋 정가·할인 복사</button></div>'
+    + '<div id="sdd-copytext" class="muted" style="margin-top:6px;font-size:11.5px;word-break:break-all">' + esc(sddLineText_(p)) + '</div>';
+  return head;
+}
+
+/** 복사·기록용 한 줄 — 셀러오피스 정가·즉시할인 칸에 그대로 옮겨 적는 값. */
+function sddLineText_(plan) {
+  var p = plan || {};
+  if (p.verdict !== 'PASS') return 'SOP 118 ' + (p.verdict || 'UNVERIFIED') + ' — ' + ((p.reasons || []).join(' '));
+  return '스마트스토어 정가(할인 전) ' + sddMoney_(p.list) + ' · 즉시할인 ' + sddMoney_(p.amount)
+    + ' (' + Number(p.rateShown).toFixed(2) + '%) · 판매가 ' + sddMoney_(p.actual) + ' 그대로(SOP 118)';
+}
+
+/* ── 화면 배선 — ① 소싱·등록 › 등록 · ② 상품 › 상품 카드 ─────────────────────
+   계산은 위 순수 함수만 쓰고, 여기서는 DOM 값 읽기·그리기만 한다. */
+function sddUiState_() {
+  if (!window.__sddUi) window.__sddUi = { rate: null, key: '' };
+  return window.__sddUi;
+}
+
+/** 등록 화면의 판매가·상품명·마켓·할인율을 읽어 정가 한 벌을 다시 그린다. */
+function sddPreview_(manual) {
+  var out = document.getElementById('sdd-out');
+  if (!out) return;
+  function val(id) { var el = document.getElementById(id); return el ? String(el.value || '') : ''; }
+  var st = sddUiState_();
+  var key = (val('f-sddKey') || val('f-name')).trim();
+  if (manual || st.key !== key) {
+    st.key = key;
+    if (manual) { var el = document.getElementById('f-sddRate'); st.rate = el ? Number(el.value) : null; }
+    else st.rate = null;            // 상품 키가 바뀌면 그 상품의 해시 할인율로 돌아간다
+  }
+  var actual = Number(val('f-salePrice').replace(/[^0-9.]/g, '')) || 0;
+  var plan = sddPlan_(actual, { market: sddMarketKey_(val('f-market')), key: key, rate: st.rate });
+  var card = document.getElementById('sdd-card');
+  if (card) card.style.borderColor = plan.verdict === 'PASS' ? '#86efac' : '';
+  var slider = document.getElementById('f-sddRate');
+  if (slider && plan.verdict === 'PASS') slider.value = String(plan.rateInt);
+  var txt = document.getElementById('sdd-rate-txt');
+  if (txt) txt.textContent = st.rate === null ? '자동(상품 키 해시)' : '직접 지정 ' + st.rate + '%';
+  out.innerHTML = sddBodyHtml_(plan);
+}
+
+/** 슬라이더를 놓고 키 해시로 다시 뽑는다. */
+function sddAutoRate_() {
+  var st = sddUiState_();
+  st.rate = null; st.key = '';
+  sddPreview_(false);
+  toast('상품 키 해시로 할인율을 다시 뽑았습니다');
+}
+
+/** 정가·즉시할인 한 줄을 복사 — 셀러오피스 정가·즉시할인 칸에 그대로 옮겨 적는다. */
+function sddCopy_() {
+  var el = document.getElementById('sdd-copytext');
+  var text = el ? String(el.textContent || '').trim() : '';
+  if (!text) { toast('복사할 값이 없습니다'); return; }
+  var done = function () { toast('복사했습니다 — 셀러오피스 정가·즉시할인 칸에 붙여넣으세요'); };
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { amzCopyFallback_(text, done); });
+      return;
+    }
+  } catch (e) { /* 아래 폴백 */ }
+  amzCopyFallback_(text, done);
+}
+
+// </display-discount>
 
 // <panel-route>
 /**
