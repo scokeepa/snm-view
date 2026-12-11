@@ -1198,6 +1198,7 @@ const S = {
   zone: '',               // 지금 서 있는 영역 키
   who: null,
   sig: '',                // 마지막으로 그린 서버 값의 지문(바뀌었을 때만 다시 그린다)
+  src: null,              // 마지막으로 받은 값의 원천 {source:'db'|'sheet', code} — 서버(apiBoot·apiBoard)가 준다
   boardAt: 0,             // 상품 카드를 마지막으로 받은 시각(1분 안이면 apiBoard 를 건너뛴다)
   orderAlerts: null,       // 신규주문·클레임 알림(Alerts.gs apiOrderAlerts) — 상단 배너가 그린다
   fw: null,                // 배대지 현황(Forwarder.gs apiForwarderStatus) — 「🚚 배대지」 탭이 그린다
@@ -6007,7 +6008,9 @@ async function loadHome() {
 async function loadBoard(force) {
   if (force || !S.boardAll) {
     try {
-      S.boardAll = await call('apiBoard', {});   // 조건 없이 한 번 — 서버 상한(CFG.listCap)까지
+      const b = await call('apiBoard', {});   // 조건 없이 한 번 — 서버 상한(CFG.listCap)까지
+      S.boardAll = b;
+      if (b && b.source) S.src = { source: b.source, code: b.sourceCode || '' };   // 카드도 같은 원천
       S.thumbIdx = null;                        // 새 카드로 썸네일 색인도 다시
       S.boardAt = Date.now();
       snapSave_();                              // 다음에 열 때 이 카드로 바로 그린다
@@ -6044,11 +6047,11 @@ function applyBoardFilter(quiet) {
 }
 
 /** 서버 `apiBoard` 의 조건과 **같은 규칙**을 카드 필드로 옮긴 것 — 두 곳이 갈라지면 테스트가 잡는다. */
-/** 시트에서 다시 받기 — 필터는 그대로 두고 데이터만 새로. */
+/** 시트·DB에서 다시 받기 — 필터는 그대로 두고 데이터만 새로. */
 async function reloadBoard() {
   await loadBoard(true);
   const n = (S.boardAll && S.boardAll.rows.length) || 0;
-  toast('시트에서 다시 받았습니다 · ' + n + '건');
+  toast(sourceLead_('다시 받았습니다 · ' + n + '건'));
 }
 
 async function openCard(row) {
@@ -7324,6 +7327,7 @@ function snapClear_() { try { localStorage.removeItem(SNAP_KEY); } catch (e) { }
 function applyBoot_(d) {
   const x = d || {};
   S.versionGate = versionGate_(x.version);
+  if (x.dataSource) S.src = x.dataSource;      // 이 응답이 DB·시트 중 어디서 왔는가(서버가 알려 준다)
   S.zones = x.zones || S.zones;
   S.home = x.home || S.home;
   S.alerts = x.alerts || S.alerts;
@@ -7500,7 +7504,45 @@ async function legacyRefresh_() {
 }
 
 /**
- * ↻ 새로고침 — **지금 시트 값을 즉시** 받는다(2026-11-30 오수민 님 #41617 "새로고침 누르면 즉시 갱신").
+ * 읽은 원천을 사실대로 말한다 (2026-12-11 오수민 님 #58737 "새로고침하면 무조건 시트에서 가져온다고 뜬다").
+ *
+ * 종전에는 화면 문구가 `'시트에서…'` 로 박혀 있어서, 실제로는 DB 를 읽어도 시트라고 말했다.
+ * 지금은 서버가 응답에 `source:'db'|'sheet'` 와 사유 코드를 싣고(`apiBoot`·`apiBoard`), 화면은 그 값만 믿는다.
+ * 서버가 원천을 알려 주지 않으면(구 서버·모름) **원천을 말하지 않는다** — 를 표시를 지어내지 않는다.
+ */
+const SOURCE_WHY = {
+  db_off: '',                       // 기본값 — 굳이 "DB 꺼짐"이라 말하지 않는다
+  db_needs_user: '공유 접근 키 세션이라 사용할 수 없음',
+  db_secret_missing: '비밀키 미설정',
+  db_secret_reused: '비밀키 재사용',
+  db_block_too_large: '블록 상한 초과',
+  db_page_changed: 'DB 갱신 중',
+  db_page_invalid: 'DB 응답 형식 오류',
+  sheet_read_unavailable: 'DB 일시 장애',
+  scope_unverified: 'DB 결속 확인 불가',
+  db_business_denied: '권한 없음',
+  gas_read_binding_mismatch: '결속 불일치'
+};
+function sourceWord_() {
+  const s = S.src || {};
+  if (s.source === 'db') return 'DB';
+  if (s.source === 'sheet') return '시트';
+  return '';
+}
+function sourceWhy_() {
+  const s = S.src || {};
+  if (s.source !== 'sheet' || !s.code) return '';
+  const why = Object.prototype.hasOwnProperty.call(SOURCE_WHY, s.code) ? SOURCE_WHY[s.code] : s.code;
+  return why ? ' · DB 대신 — ' + why : '';
+}
+/** '지금 값을 받았습니다' 같은 문장 앞에 원천을 붙인다. 모르면 원천 없이 그대로. */
+function sourceLead_(text) {
+  const w = sourceWord_();
+  return w ? w + '에서 ' + text : text;
+}
+
+/**
+ * ↻ 새로고침 — **지금 값을 즉시** 받는다(2026-11-30 오수민 님 #41617 "새로고침 누르면 즉시 갱신").
  *
  *  종전: 화면은 localStorage 스냅숏으로 그리고, 서버는 40초 CacheService 를 먼저 본다 — 방금 시트에서
  *  고친 값이 최대 40초 늦게 보일 수 있었다. 새로고침을 눌렀을 때는 그 둘을 **모두 건너뛴다**:
@@ -7517,7 +7559,7 @@ async function refresh() {
   S.refreshing = true;
   S.fresh = true;
   try {
-    toast('시트에서 지금 값을 받는 중…');
+    toast('지금 값을 받는 중…');
     await refreshFast_(false);
     await refreshBoard_(true);
     await loadVerify(true);
@@ -7532,7 +7574,7 @@ async function refresh() {
     render();
     stageWarm_();
     alertPaint_(S.orderAlerts);
-    toast('시트에서 지금 값을 받았습니다');
+    toast(sourceLead_('지금 값을 받았습니다'));
   } catch (e) {
     toast('새로고침 실패 — ' + ((e && e.message) || e));
   } finally {
@@ -7584,9 +7626,9 @@ startApp_();
         [지금 업데이트] → 앱이면 `SNMApp.reloadFresh()`(캐시 비우고 다시 로드),
                         브라우저면 캐시를 비트는 주소(`?_v=<지문>`)로 `location.replace`.
    GAS `/exec`(시트 메뉴 모달)로 열린 화면에는 `version.json` 이 없다 — 지문이 빌드 때 바뀌지 않은
-   `a6f3d533e4a6` 그대로이므로 이 감시를 아예 걸지 않는다.
+   `70c0c5535095` 그대로이므로 이 감시를 아예 걸지 않는다.
    ═══════════════════════════════════════════════════════════════════════════ */
-const SNM_BUILD_ID = 'a6f3d533e4a6';   // ← build_static.py 가 12자리 빌드 지문으로 바꾼다
+const SNM_BUILD_ID = '70c0c5535095';   // ← build_static.py 가 12자리 빌드 지문으로 바꾼다
 const SNM_UPD = {
   live: /^[0-9a-f]{8,40}$/.test(String(SNM_BUILD_ID)),   // 빌드된 정적 화면일 때만 감시한다
   busy: false, lastTry: 0, found: '', builtAt: '', later: '',
@@ -8590,6 +8632,22 @@ function ptile_(cls, label, value, unit, sub, onclick) {
     <b>${esc(label)}</b><span class="n">${esc(value)}${unit ? `<small>${esc(unit)}</small>` : ''}</span>
     <span class="s">${esc(sub || '')}</span></button>`;
 }
+/** 재고 감시 타일의 한 줄 — 무엇을 근거로 '돌았다'고 말하는지(2026-12-11 #58802).
+ *  근거가 없으면(미검증) 서버 머리줄의 첫 문장을 그대로 보여 준다 — 거짓 정상 금지. */
+function pGuardSub_(sg) {
+  if (!sg) return '돌았는지·멈췄는지';
+  const hb = sg.heartbeat || {};
+  const label = STOCK_SRC[hb.kind] || '';
+  const empty = sg.state === 'unknown' || !label;
+  if (empty) {
+    const first = String(sg.headline || '').split(' · ')[0];
+    return first ? first.slice(0, 34) : '돌았는지·멈췄는지';
+  }
+  const age = (hb.ageHours === null || hb.ageHours === undefined) ? '' : ' ' + pHours_(hb.ageHours) + ' 전';
+  const tail = hb.kind === 'ingest' ? '' : (hb.kind === 'sheet' ? ' · --ingest 미연결' : ' · --ingest 미연결');
+  return label + age + tail;
+}
+
 function pTodoHtml_() {
   const st = pD_('todo');
   const d = st.stage;
@@ -8600,7 +8658,7 @@ function pTodoHtml_() {
   const sg = st.guard || null;
   const sgLabel = sg ? (PANEL_STOCK_STATE[sg.state] || sg.state || '미검증') : '—';
   const sgCls = sg ? (sg.state === 'ok' ? '' : (sg.state === 'error' ? 'bad' : 'warn')) : '';
-  const sgSub = sg && sg.headline ? String(sg.headline).split(' · ')[0].slice(0, 30) : '돌았는지·멈췄는지';
+  const sgSub = pGuardSub_(sg);
   const cc = (S.home && S.home.analysis && S.home.analysis.costCheck) || null;
   const cost = cc ? (Number(cc.missing || 0) + Number(cc.zero || 0) + Number(cc.formulaZero || 0) + Number(cc.invalid || 0)) : null;
   const claims = (() => { try { return Number(badgeNum_('claims') || 0) || 0; } catch (e) { return 0; } })();
@@ -8639,6 +8697,35 @@ const PANEL_STOCK_STATE = { ok: '정상', warn: '확인 필요', error: '문제 
 /* ── 0-2 현황 (P2-2) — 마켓분석 대시보드. 매입가 미입력은 4-2 로 나갔다. */
 function pNowHtml_() { return scrHome({ panel: true }); }
 
+/* 재고 감시 — '무엇이 돌았나'의 근거를 사실대로 (2026-12-11 #58802).
+ *   서버(apiStockGuardStatus)가 heartbeat.kind 로 구분해 준다:
+ *   ingest(실행기 인제스트) · db-run(DB job_runs) · db-checked(DB 재고확인일) · sheet(시트 재고확인일) · none.
+ *   DB 쪽은 db.on/db.ok/db.code 로 "꺼짐 / 읽음 / 못 읽음"을 구분한다 — 0건 정상으로 그리지 않는다. */
+const STOCK_SRC = { ingest: '실행기 인제스트', 'db-run': 'DB 실행 이력', 'db-checked': 'DB 재고확인일', sheet: '시트 재고확인일' };
+const STOCK_DB_WHY = {
+  db_off: '', db_needs_user: '공유 접근 키 세션', db_secret_missing: '비밀키 미설정',
+  db_secret_reused: '비밀키 재사용', sheet_read_unavailable: '일시 장애', sheet_read_role_required: '권한 없음',
+  scope_unverified: '결속 확인 불가', gas_read_binding_mismatch: '결속 불일치', not_found: '엔드포인트 없음(구 워커)'
+};
+function pStockHeartbeat_(hb) {
+  const h = hb || {};
+  const label = STOCK_SRC[h.kind] || '기록 없음';
+  const at = h.at ? ' · ' + h.at : '';
+  const age = (h.ageHours === null || h.ageHours === undefined) ? '' : ' (' + pHours_(h.ageHours) + ' 전)';
+  return label + at + age;
+}
+function pStockDb_(db) {
+  const d = db || {};
+  if (!d.on) return 'DB 읽기 꺼짐';
+  if (!d.ok) return '읽지 못함' + (d.code ? ' — ' + (STOCK_DB_WHY[d.code] || d.code) : '');
+  const parts = [];
+  if (d.checkedAt) parts.push('확인일 ' + d.checkedAt);
+  if (d.rows) parts.push('행 ' + d.rows);
+  if (Number(d.staleRows)) parts.push('오늘 아님 ' + Number(d.staleRows));
+  if (d.lastRunAt) parts.push('실행 ' + d.lastRunAt);
+  return parts.length ? parts.join(' · ') : '읽음';
+}
+
 /* ── 2-4 재고 감시 (P2-1 신설) ──────────────────────────────────────────
    재고감지(NextSeller stock_guard)가 언제 돌았고 무엇이 멈췄는지 + 자동조치 큐.
    **승인/보류는 사람이 누른다** — 관찰 모드 줄은 승인해도 실행되지 않는다(서버가 그대로 알려 준다). */
@@ -8662,7 +8749,9 @@ function pStockHtml_() {
       <div class="kv" style="margin-top:8px"><span>마지막 실행</span><b>${esc(run.at || '기록 없음')}${run.runner ? ' · ' + esc(run.runner) : ''}${run.ageHours !== null && run.ageHours !== undefined ? ' (' + esc(pHours_(run.ageHours)) + ' 전)' : ''}</b></div>
       <div class="kv"><span>이번 실행에서 본 것</span><b>${Object.keys(cnts).length ? Object.keys(cnts).map(k => esc(k) + ' ' + Number(cnts[k] || 0)).join(' · ') : '—'}</b></div>
       <div class="kv"><span>감시 트리거</span><b>${watch.installed ? Number(watch.everyHours) || 1 : 0}시간마다 자동${watch.installed ? '' : ' · 미설치'}${g.nextDue ? ' · 다음 ' + esc(g.nextDue) : ''}</b></div>
-      <div class="kv"><span>시트 재고확인일</span><b>${g.sheet && g.sheet.ok ? '읽음' : '읽지 못함'}</b></div>
+      <div class="kv"><span>심장박동 근거</span><b>${esc(pStockHeartbeat_(g.heartbeat))}</b></div>
+      <div class="kv"><span>DB 재고 확인일</span><b>${esc(pStockDb_(g.db))}</b></div>
+      <div class="kv"><span>시트 재고확인일</span><b>${g.sheet && g.sheet.ok ? '읽음' + (g.sheet.lastAt ? ' · ' + esc(g.sheet.lastAt) : '') : '읽지 못함'}</b></div>
       ${(g.failures || []).length ? `<div class="muted" style="margin-top:6px;color:#991b1b">실패 ${g.failures.length}건 — ${esc(String((g.failures[0] && (g.failures[0].reason || g.failures[0].market)) || ''))}</div>` : ''}
       ${(g.warnings || []).length ? `<div class="muted" style="margin-top:6px;color:#92400e">${g.warnings.map(w => esc(String(w))).join(' · ')}</div>` : ''}
       <div class="muted" style="margin-top:8px;font-size:11.5px;line-height:1.7">${esc(g.note || '')}</div>
