@@ -7626,9 +7626,9 @@ startApp_();
         [지금 업데이트] → 앱이면 `SNMApp.reloadFresh()`(캐시 비우고 다시 로드),
                         브라우저면 캐시를 비트는 주소(`?_v=<지문>`)로 `location.replace`.
    GAS `/exec`(시트 메뉴 모달)로 열린 화면에는 `version.json` 이 없다 — 지문이 빌드 때 바뀌지 않은
-   `70c0c5535095` 그대로이므로 이 감시를 아예 걸지 않는다.
+   `0e068f43928e` 그대로이므로 이 감시를 아예 걸지 않는다.
    ═══════════════════════════════════════════════════════════════════════════ */
-const SNM_BUILD_ID = '70c0c5535095';   // ← build_static.py 가 12자리 빌드 지문으로 바꾼다
+const SNM_BUILD_ID = '0e068f43928e';   // ← build_static.py 가 12자리 빌드 지문으로 바꾼다
 const SNM_UPD = {
   live: /^[0-9a-f]{8,40}$/.test(String(SNM_BUILD_ID)),   // 빌드된 정적 화면일 때만 감시한다
   busy: false, lastTry: 0, found: '', builtAt: '', later: '',
@@ -8709,6 +8709,7 @@ const STOCK_DB_WHY = {
 };
 function pStockHeartbeat_(hb) {
   const h = hb || {};
+  if (!h.kind) return '—';                       // 구 서버(이 값을 아직 주지 않는다) — 지어내지 않는다
   const label = STOCK_SRC[h.kind] || '기록 없음';
   const at = h.at ? ' · ' + h.at : '';
   const age = (h.ageHours === null || h.ageHours === undefined) ? '' : ' (' + pHours_(h.ageHours) + ' 전)';
@@ -8716,6 +8717,7 @@ function pStockHeartbeat_(hb) {
 }
 function pStockDb_(db) {
   const d = db || {};
+  if (d.on === undefined) return '—';            // 구 서버 — DB 설정을 아직 알려 주지 않는다
   if (!d.on) return 'DB 읽기 꺼짐';
   if (!d.ok) return '읽지 못함' + (d.code ? ' — ' + (STOCK_DB_WHY[d.code] || d.code) : '');
   const parts = [];
