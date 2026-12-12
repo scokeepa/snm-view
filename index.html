@@ -3115,6 +3115,7 @@ function taxHtml_() {
     <div class="kc"><div class="k">예상 부가세</div><div class="v">${money_(a.vat)}</div><div class="s">Y × 1.5% (간이과세)</div></div>
   </div>`;
   html += txiHtml_(d);
+  html += oiHtml_(d && d.orderEvidence);
   html += `<div class="proofb${miss ? ' warn' : ''}">
     <div class="pl"><span>증빙 완료율</span><span>${a.proofDone || 0}/${a.orders || 0}건 · ${pct2_(a.proofRate)}</span></div>
     <div class="pb"><i style="width:${Math.max(0, Math.min(100, Number(a.proofRate) || 0))}%"></i></div>
@@ -3260,6 +3261,39 @@ function txiHtml_(d) {
   const basis = v.basis || {};
   if (basis.credit) html += `<div class="dlnote">${esc(basis.credit)}</div>`;
   if (basis.expense) html += `<div class="dlnote">${esc(basis.expense)}</div>`;
+  return html;
+}
+
+/**
+ * ⑤-2-c) 주문 소명 증빙 — 해외 소싱 주문 인보이스·주문확인 메일 확보 현황(2026-12-12).
+ *  서버(`apiTaxSummary.orderEvidence` = `OrderInvoices.gs` `oiSummary_`)가 센 값만 그린다 — 화면은 판정하지 않는다.
+ *  증빙 원문·사본은 `data/order_invoices/2026/<소싱처>/` 에 있고, 여기서는 **몇 건 남았는지**만 보여 준다.
+ */
+function oiHtml_(v) {
+  const t = v && v.totals;
+  if (!t || !t.orders) return '';
+  const miss = (v.missingBySourcing || []).map(x => `${esc(x.sourcing)} ${x.count}건`).join(' · ');
+  const got = (v.secured || []).map(x => esc(x.sourcing)).filter(Boolean);
+  let html = `<div class="sec2">주문 소명 증빙 <span class="muted" style="font-weight:400">`
+    + `${t.orders}건 중 확보 ${t.secured}건 · 미확보 ${t.missing}건${v.year ? ' · ' + esc(v.year) : ''}</span></div>`;
+  html += `<div class="facts2">
+    <div class="fr"><span class="fk">확보</span><span class="fv">${t.secured}건 · 증빙 ${t.securedFiles}통(PDF 사본 + 원문 .eml)`
+    + `${t.securedReceipts ? ' · 정식 영수증 ' + t.securedReceipts + '장' : ''}`
+    + `${got.length ? ' — ' + esc(got.join(' · ')) : ''}</span></div>
+    <div class="fr"><span class="fk">미확보</span><span class="fv">${miss ? esc(miss) + ' — 소싱처 계정 로그인 후 인보이스 PDF 내려받기' : '없음'}</span></div>
+    <div class="fr"><span class="fk">보관</span><span class="fv">${esc(v.folder || 'data/order_invoices')}/&lt;소싱처&gt; · 메일 원문(.eml) + PDF 사본</span></div>
+  </div>`;
+  if (t.missing) {
+    html += `<div class="warn2">증빙이 없는 주문 <b>${t.missing}건</b>은 소싱처 계정 로그인이 있어야 인보이스를 받을 수 있어요 — `
+      + `아마존 US 는 <b>발주에 쓴 계정 이메일</b>을 먼저 확인해야 합니다.</div>`;
+  } else {
+    html += `<div class="dlnote">모든 주문에 증빙이 붙었어요.</div>`;
+  }
+  if (t.referenceInvoices) {
+    html += `<div class="dlnote">개인 용품 합배송 대조 ${t.referenceInvoices}건(${t.referenceExcludedUsd} USD)은 `
+      + `amazon/reference_personal_split/ 에 참고로만 두고 <b>사업 경비에서는 뺍니다</b> — 카드 청구액과 인보이스 합이 맞는지 보는 자료입니다.</div>`;
+  }
+  html += `<div class="dlnote">${esc(v.nextStep || '')}</div>`;
   return html;
 }
 
@@ -7765,9 +7799,9 @@ startApp_();
         [지금 업데이트] → 앱이면 `SNMApp.reloadFresh()`(캐시 비우고 다시 로드),
                         브라우저면 캐시를 비트는 주소(`?_v=<지문>`)로 `location.replace`.
    GAS `/exec`(시트 메뉴 모달)로 열린 화면에는 `version.json` 이 없다 — 지문이 빌드 때 바뀌지 않은
-   `b767b321cb47` 그대로이므로 이 감시를 아예 걸지 않는다.
+   `1e926e637600` 그대로이므로 이 감시를 아예 걸지 않는다.
    ═══════════════════════════════════════════════════════════════════════════ */
-const SNM_BUILD_ID = 'b767b321cb47';   // ← build_static.py 가 12자리 빌드 지문으로 바꾼다
+const SNM_BUILD_ID = '1e926e637600';   // ← build_static.py 가 12자리 빌드 지문으로 바꾼다
 const SNM_UPD = {
   live: /^[0-9a-f]{8,40}$/.test(String(SNM_BUILD_ID)),   // 빌드된 정적 화면일 때만 감시한다
   busy: false, lastTry: 0, found: '', builtAt: '', later: '',
