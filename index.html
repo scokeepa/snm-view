@@ -518,6 +518,11 @@
     .taxk .k{font-size:10.5px;font-weight:700;color:#9ca3af}
     .taxk .v{font-size:16px;font-weight:800;letter-spacing:-.5px;margin-top:3px}
     .taxk .s{font-size:10.5px;color:var(--sub);margin-top:3px;font-weight:600;line-height:1.35}
+    /* 세금계산서 & 소명 뷰어(2026-12-12) — 행을 누르면 그 아래에 상세가 펼쳐진다 */
+    .txir{cursor:pointer}
+    .txir.on td{background:#f7f8fc}
+    .txidet td{background:#f7f8fc}
+    .txidet .facts2{margin:0}
     .proofb{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:#fff}
     .proofb .pl{display:flex;justify-content:space-between;font-size:12px;font-weight:800}
     .proofb .pb{height:7px;border-radius:4px;background:#eef0f4;overflow:hidden;margin-top:8px}
@@ -1617,7 +1622,7 @@ function authForget_() {
   S.stageData = {}; S.stageMeta = null; S.stageCounts = null; S.item = null; S.itemId = ''; S.tools = null;
   STAGE_WARM = false;
   S.find = { q: '', hits: [], open: false, busy: false, err: '' };
-  S.tax = { period: '', entity: '', data: null, missingOnly: false, busy: false };
+  S.tax = { period: '', entity: '', data: null, missingOnly: false, busy: false, txiOpen: '', txiFilter: 'all' };
   S.mh = { period: '', entity: '', market: '', data: null, busy: false };
   S.me = null; S.users = null; S.usersAt = 0;
   ['alertbar', 'sysstrip', 'nav-zones', 'nav-tabs', 'subtabs'].forEach(id => {
@@ -2937,6 +2942,7 @@ function setS5(v) {
 
 /* ── ⑤-2 세금·신고자료 ─────────────────────────────────────── */
 function taxState_() { return S.tax || (S.tax = { period: '', entity: '', data: null, missingOnly: false, busy: false,
+  txiOpen: '', txiFilter: 'all',
   ev: { data: null, state: 'all', busy: false } }); }
 
 /** 4대 증빙 목록(apiTaxEvidence) — 누를 때 받는다(첫 화면 왕복을 늘리지 않는다). */
@@ -3065,6 +3071,12 @@ function taxHtml_() {
     <button type="button" data-export="income"><span class="di">↓</span><span><b>종소세·경비 원장 CSV</b>
       <span class="ds">일자·사업자·매출·해외원가·수수료·순마진·마진율·증빙 · ${a.orders || 0}건</span></span></button>
   </div>`;
+  // 2026-12-12 — 매입 세금계산서·영수증을 세무사 소명자료로 같이 내려받는다(금액 잠금 걸은 빈 칸).
+  const ivn = (d.invoices && d.invoices.items) ? d.invoices.items.length : 0;
+  const rcn = (d.invoices && d.invoices.receipts && d.invoices.receipts.items) ? d.invoices.receipts.items.length : 0;
+  if (ivn || rcn) {
+    html += `<button type="button" class="dl3" data-export="invoices">↓ 세금계산서·영수증 소명자료 CSV (${ivn + rcn}건)</button>`;
+  }
   const dl = t.dl || null;
   if (dl && dl.state === 'working') {
     html += `<div class="dlstat">${esc(dl.filename || 'CSV')} 만드는 중…</div>`;
@@ -3102,6 +3114,7 @@ function taxHtml_() {
     <div class="kc"><div class="k">마켓 수수료</div><div class="v">${money_(a.fee)}</div><div class="s">실효 ${pct2_(a.feeRate)}</div></div>
     <div class="kc"><div class="k">예상 부가세</div><div class="v">${money_(a.vat)}</div><div class="s">Y × 1.5% (간이과세)</div></div>
   </div>`;
+  html += txiHtml_(d);
   html += `<div class="proofb${miss ? ' warn' : ''}">
     <div class="pl"><span>증빙 완료율</span><span>${a.proofDone || 0}/${a.orders || 0}건 · ${pct2_(a.proofRate)}</span></div>
     <div class="pb"><i style="width:${Math.max(0, Math.min(100, Number(a.proofRate) || 0))}%"></i></div>
@@ -3125,6 +3138,128 @@ function taxHtml_() {
         <td>${r.proof ? '<span class="badge t-ok">완료</span>' : '<span class="badge t-warn">누락</span>'}</td></tr>`).join('')
         : '<tr><td colspan="10" class="muted">이 기간·사업자에 정상 주문이 없어요.</td></tr>'}
       </tbody></table></div>`;
+  return html;
+}
+
+/**
+ * ⑤-2-b) 세금계산서 & 소명 뷰어 (2026-12-12 대표 지시 "앱스 앱에 뷰어 넣어서 볼 수 있게, 세금 소명자료에도 포함 계산").
+ *  서버(`apiTaxSummary.invoices` = `TaxInvoices.gs` `txiView_`)가 센 값만 그린다 — 화면은 판정하지 않는다.
+ *  금액이 null(암호잠금)이면 0원이 아니라 **「미확인」**으로 쓴다.
+ */
+function txiAmt_(v) {
+  return (v === null || v === undefined || v === '') ? '미확인' : money_(v);
+}
+
+function txiDetail_(r) {
+  const rows = [];
+  function add(k, val) {
+    if (val === null || val === undefined || val === '') return;
+    rows.push(`<div class="fr"><span class="fk">${esc(k)}</span><span class="fv">${esc(val)}</span></div>`);
+  }
+  add('발행처', (r.vendor || '') + (r.vendorBizNo ? ' · 사업자 ' + r.vendorBizNo : ''));
+  add('공급받는자', r.buyer);
+  add('발행일시', r.issuedAt);
+  add('승인번호', r.approvalNo);
+  add('문서확인번호', r.docNo);
+  add('확인 방법', r.confirmVia);
+  add('증빙역할', (r.expenseRoleLabel || '') + (r.expenseRoleWhy ? ' — ' + r.expenseRoleWhy : ''));
+  add('메일', [r.source, r.mailDate, r.mailFrom].filter(Boolean).join(' · '));
+  add('메일 제목', r.mailSubject);
+  add('메시지 ID', r.messageId);
+  add('첨부', r.attachment ? r.attachment + (r.attachmentEncrypted ? ' (암호 잠금 원본 · 열지 않음)' : '') : '');
+  add('메모', r.note);
+  if (!rows.length) return '';
+  return `<tr class="txidet"><td colspan="9"><div class="facts2">${rows.join('')}</div></td></tr>`;
+}
+
+function txiHtml_(d) {
+  const v = d && d.invoices;
+  if (!v || !v.items) return '';
+  const t = taxState_();
+  const cf = v.confirmed || { count: 0, supply: 0, vat: 0, total: 0 };
+  const lk = v.locked || { count: 0, items: [] };
+  const cn = v.counts || { all: 0, confirmed: 0, locked: 0 };
+  const rc = v.receipts || { items: [], counts: {}, total: 0, countedTotal: 0, excludedTotal: 0 };
+  const rcn = rc.counts || {};
+  const ex = v.expense || { added: 0 };
+  const c = v.calc || {};
+  const vat = c.vat || { before: 0, after: 0, credit: 0, creditBase: 0, creditRate: 0, rate: 0 };
+  const gen = c.general || {};
+  const mg = c.margin || { before: 0, after: 0 };
+  const params = v.params || {};
+  const filter = t.txiFilter || 'all';
+  const all = v.items || [];
+  const rows = all.filter(function (r) {
+    if (filter === 'locked') return r.status !== 'confirmed';
+    if (filter === 'confirmed') return r.status === 'confirmed';
+    return true;
+  });
+  let html = `<div class="sec2">세금계산서 & 소명 계산 <span class="muted" style="font-weight:400">${esc((v.period || {}).label || '')} · 매입 ${cn.all || 0}건(확인 ${cf.count || 0} · 잠금 ${lk.count || 0}) · 영수증 ${rcn.all || 0}건</span></div>`;
+  html += `<div class="taxk">
+    <div class="kc wide hl"><div class="k">예상 부가세 — 세금계산서 반영 전 → 후</div>
+      <div class="v">${money_(vat.before)} → ${money_(vat.after)}</div>
+      <div class="s">${vat.credit ? `수취세액공제 −${money_(vat.credit)}` : '확인분 없어 공제 0원'} · 확인분 공급대가 ${money_(vat.creditBase)} × 0.5% · ${esc(params.taxpayerTypeLabel || '간이과세')}</div></div>
+    <div class="kc"><div class="k">확인 완료 매입세금계산서</div><div class="v">${money_(cf.total)}</div>
+      <div class="s">${cf.count || 0}건 · 공급가 ${money_(cf.supply)} · 세액 ${money_(cf.vat)}</div></div>
+    <div class="kc"><div class="k">암호 잠금 미확인</div><div class="v">${lk.count || 0}건</div>
+      <div class="s">금액 미확인 — 0원으로 세지 않았어요</div></div>
+    <div class="kc"><div class="k">기타 결제영수증</div><div class="v">${money_(rc.total)}</div>
+      <div class="s">${rcn.all || 0}건 · 필요경비 반영 ${money_(rc.countedTotal)} · 제외 ${money_(rc.excludedTotal)}</div></div>
+    <div class="kc hl"><div class="k">순이익 — 경비 반영 전 → 후</div><div class="v">${money_(mg.before)} → ${money_(mg.after)}</div>
+      <div class="s">필요경비 +${money_(ex.added)}${ex.feeInvoiceSupply ? ` · 수수료에 이미 든 계산서 ${money_(ex.feeInvoiceSupply)}은 중복 제외` : ''}</div></div>
+  </div>`;
+  html += `<div class="facts2" style="margin-top:8px">
+    <div class="fr"><span class="fk">차감 전</span><span class="fv">과세표준 Y ${money_(c.y)} × ${pct2_((vat.rate || 0) * 100)} = ${money_(vat.before)}</span></div>
+    <div class="fr"><span class="fk">반영 후</span><span class="fv">${money_(vat.before)} − 수취세액공제 ${money_(vat.credit)} = <b>${money_(vat.after)}</b></span></div>
+    <div class="fr"><span class="fk">필요경비</span><span class="fv">영수증 ${money_(rc.countedTotal)} + 계산서 ${money_(ex.invoice)} = ${money_(ex.added)} (영수증 총 ${money_(rc.total)} 중 제외 ${money_(rc.excludedTotal)})</span></div>
+    <div class="fr"><span class="fk">일반과세 참고</span><span class="fv">Y × 10/110 ${money_(gen.outputVat)} − 매입세액 ${money_(gen.inputVat)} = ${money_(gen.payable)}</span></div>
+  </div>`;
+  if (lk.count) {
+    html += `<div class="warn2">암호로 잠긴 매입 세금계산서 <b>${lk.count}건</b>은 금액을 확인하지 못했어요 — 0원으로 세지 않고 「미확인」으로 뒀습니다.
+      홈택스 매입세금계산서 조회(사업자등록번호 인증)로 확인해 시트 「세금계산서_원장」에 넣으면 자동으로 반영됩니다.
+      <button type="button" class="pj" data-txif="${filter === 'locked' ? 'all' : 'locked'}">${filter === 'locked' ? '전체 보기' : '잠금 ' + lk.count + '건만 보기'} →</button></div>`;
+  }
+  html += `<div class="frchips" style="margin-top:2px">
+    <button type="button" data-txif="all" class="${filter === 'all' ? 'on' : ''}">전체 ${cn.all || 0}</button>
+    <button type="button" data-txif="confirmed" class="${filter === 'confirmed' ? 'on' : ''}">확인완료 ${cf.count || 0}</button>
+    <button type="button" data-txif="locked" class="${filter === 'locked' ? 'on' : ''}">암호잠금 ${lk.count || 0}</button>
+  </div>`;
+  html += `<div class="card" style="padding:8px 10px;overflow-x:auto"><table><thead><tr>
+    <th>구분</th><th>발행처</th><th>작성일</th><th>품목</th><th class="n">공급가액</th><th class="n">세액</th><th class="n">합계</th><th>확인</th><th>출처</th></tr></thead><tbody>
+    ${rows.length ? rows.map(function (r) {
+      const open = t.txiOpen === r.key;
+      let tr = `<tr class="txir${open ? ' on' : ''}" data-txiopen="${esc(r.key)}">
+        <td>${esc(r.kind || '매입')}</td>
+        <td><b>${esc(r.vendor)}</b>${r.vendorBizNo ? `<div class="muted" style="font-size:10px">${esc(r.vendorBizNo)}</div>` : ''}</td>
+        <td>${esc(r.date || r.dateRaw || '—')}</td>
+        <td>${esc((r.item || '').slice(0, 26))}</td>
+        <td class="n">${txiAmt_(r.supply)}</td>
+        <td class="n">${txiAmt_(r.vat)}</td>
+        <td class="n"><b>${txiAmt_(r.total)}</b></td>
+        <td>${r.status === 'confirmed' ? '<span class="badge t-ok">확인완료</span>' : '<span class="badge t-warn">암호잠금</span>'}</td>
+        <td>${esc(r.source)}</td></tr>`;
+      if (open) tr += txiDetail_(r);
+      return tr;
+    }).join('') : `<tr><td colspan="9" class="muted">이 기간·사업자에 세금계산서가 없어요 — 보관함(data/tax_invoices)에 원본이 있습니다.</td></tr>`}
+  </tbody></table></div>`;
+  html += `<div class="dlnote">행을 누르면 발행일시·승인번호·메일 원문·확인 방법이 펼쳐져요. '미확인'은 금액을 못 읽은 것이지 0원이 아니에요.</div>`;
+  if ((rc.items || []).length) {
+    html += `<div class="sec2">기타 결제영수증 ${rcn.all || 0}건 — 필요경비 반영 ${money_(rc.countedTotal)}</div>`;
+    html += `<div class="card" style="padding:8px 10px;overflow-x:auto"><table><thead><tr>
+      <th>일자</th><th>가맹점</th><th>적요</th><th class="n">금액</th><th>필요경비</th></tr></thead><tbody>
+      ${(rc.items || []).map(function (r) {
+        return `<tr><td>${esc(r.date || r.dateRaw || '—')}</td><td>${esc(r.vendor)}</td>
+          <td>${esc((r.item || '').slice(0, 24))}</td><td class="n">${money_(r.amount)}</td>
+          <td>${r.countedExpense ? `<span class="badge t-ok">${esc(r.expenseRoleLabel)}</span>` : `<span class="badge t-muted">${esc(r.expenseRoleLabel)}</span>`}</td></tr>`;
+      }).join('')}
+    </tbody></table></div>`;
+  }
+  const led = v.ledger || {};
+  const sh = led.sheet || {};
+  html += `<div class="dlnote">${sh.exists ? `시트 「세금계산서_원장」 ${sh.rows || 0}행 병합(갱신 ${sh.merged || 0}건)` : '내장 보관함 data/tax_invoices/2026 기준 — 시트 「세금계산서_원장」을 만들면 그 값이 우선합니다'}${params.confirmed === false ? ' · 세율·공제율은 세무사 확인 전 미확정' : ''}</div>`;
+  const basis = v.basis || {};
+  if (basis.credit) html += `<div class="dlnote">${esc(basis.credit)}</div>`;
+  if (basis.expense) html += `<div class="dlnote">${esc(basis.expense)}</div>`;
   return html;
 }
 
@@ -4025,9 +4160,13 @@ async function doFind(q) {
     const v5 = e.target.closest('[data-v5]');
     if (v5) return setS5(v5.dataset.v5);
     const tp = e.target.closest('[data-taxp]');
-    if (tp) { const t = taxState_(); t.period = tp.dataset.taxp; t.data = null; t.dl = null; return loadTax(true).then(render); }
+    if (tp) { const t = taxState_(); t.period = tp.dataset.taxp; t.data = null; t.dl = null; t.txiOpen = ''; return loadTax(true).then(render); }
     const te = e.target.closest('[data-taxe]');
-    if (te) { const t = taxState_(); t.entity = te.dataset.taxe === 'all' ? '' : te.dataset.taxe; t.data = null; t.dl = null; return loadTax(true).then(render); }
+    if (te) { const t = taxState_(); t.entity = te.dataset.taxe === 'all' ? '' : te.dataset.taxe; t.data = null; t.dl = null; t.txiOpen = ''; return loadTax(true).then(render); }
+    const tf = e.target.closest('[data-txif]');
+    if (tf) { taxState_().txiFilter = tf.dataset.txif; return render(); }
+    const to = e.target.closest('[data-txiopen]');
+    if (to) { const t = taxState_(); t.txiOpen = t.txiOpen === to.dataset.txiopen ? '' : to.dataset.txiopen; return render(); }
     const iss = e.target.closest('[data-issues]');
     if (iss) { taxState_().showIssues = iss.dataset.issues === '1'; return render(); }
     const ms = e.target.closest('[data-miss]');
@@ -7626,9 +7765,9 @@ startApp_();
         [지금 업데이트] → 앱이면 `SNMApp.reloadFresh()`(캐시 비우고 다시 로드),
                         브라우저면 캐시를 비트는 주소(`?_v=<지문>`)로 `location.replace`.
    GAS `/exec`(시트 메뉴 모달)로 열린 화면에는 `version.json` 이 없다 — 지문이 빌드 때 바뀌지 않은
-   `0e068f43928e` 그대로이므로 이 감시를 아예 걸지 않는다.
+   `b767b321cb47` 그대로이므로 이 감시를 아예 걸지 않는다.
    ═══════════════════════════════════════════════════════════════════════════ */
-const SNM_BUILD_ID = '0e068f43928e';   // ← build_static.py 가 12자리 빌드 지문으로 바꾼다
+const SNM_BUILD_ID = 'b767b321cb47';   // ← build_static.py 가 12자리 빌드 지문으로 바꾼다
 const SNM_UPD = {
   live: /^[0-9a-f]{8,40}$/.test(String(SNM_BUILD_ID)),   // 빌드된 정적 화면일 때만 감시한다
   busy: false, lastTry: 0, found: '', builtAt: '', later: '',
@@ -8193,7 +8332,7 @@ const PANELS_FALLBACK = [
     { key: 'cost', label: '매입가 미입력', tab: 'home', badge: '', ded: 'cost',
       note: '배송완료·구매확정 주문 중 매입가가 비었거나 0원인 건 — 원가·마진을 만들지 않고 목록만 보여 줍니다.' },
     { key: 'tax', label: '세금·신고자료', tab: 's5', view: 'tax', badge: '', ded: 'tax',
-      note: '부가세 소명·종소세 경비 원장 CSV — 지금 고른 기간·사업자 그대로 내려받습니다.' },
+      note: '부가세 소명·종소세 경비 원장 CSV — 지금 고른 기간·사업자 그대로 내려받습니다. 세금계산서(매입)는 차감 전/후 예상 세액·순이익에 반영됩니다.' },
     { key: 'analysis', label: '마켓·사업자 분석', tab: 's5', view: 'analysis', badge: '', ded: 'analysis',
       note: '사업자 안의 마켓별 매출·정산·수수료·순마진·마진율·취소반품률과 상태 분포.' }] },
   { n: 5, key: 'settings', label: '설정·연동', short: '설정', icon: '⚙️', tagline: '한 번만 준비 — 가끔 본다', screens: [
